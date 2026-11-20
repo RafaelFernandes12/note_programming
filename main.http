@@ -4,4 +4,63 @@ Content-Type: spplication/json
 {
 
 }
+###
 
+POST http://localhost:5000/kernel
+Content-Type: spplication/json
+
+{
+
+}
+
+###
+
+POST http://localhost:8914/api/kernels
+Content-Type: application/json
+Authorization: token {{token}}
+
+{
+  "name": "python3"
+}
+
+###
+
+GET http://localhost:8888/api/kernels
+Content-Type: application/json
+Authorization: token {{token}}
+
+
+###
+
+PUT http://localhost:8888/api/contents/rafinha.ipnyb
+Content-Type: application/json
+Authorization: token {{token}}
+
+{
+    "type": "notebook",
+    "content": {
+      "nbformat": 4,
+      "nbformat_minor": 5,
+      "metadata": {
+        "kernelspec": { "name": "python3", "display_name": "Python 3", "language": "python" }
+      },
+      "cells": [
+        {
+          "id": "celula-1",
+          "cell_type": "code",
+          "source": "x = 10\nprint(x)",
+          "metadata": {},
+          "outputs": [],
+          "execution_count": null
+        },
+        {
+          "id": "celula-2",
+          "cell_type": "code",
+          "source": "print(x * 2)",
+          "metadata": {},
+          "outputs": [],
+          "execution_count": null
+        }
+      ]
+    }
+  }
