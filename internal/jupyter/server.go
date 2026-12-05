@@ -1,13 +1,17 @@
 package jupyter
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
+	"strconv"
+	"strings"
 	"syscall"
 )
 
@@ -17,12 +21,25 @@ type Server struct {
 	Token string
 }
 
-func Start() (*Server, error) {
-	port := 8913
+func Start(port int64) (*Server, error) {
 	b := make([]byte, 24)
 	rand.Read(b)
 	token := hex.EncodeToString(b)
-	fmt.Print(token)
+	fmt.Printf("token gigante %s\n", token)
+
+	previousPort := exec.Command("lsof", "-i", fmt.Sprintf(":%d", port), "-t")
+	previousPortOut, _ := previousPort.Output()
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
+	if len(previousPortOut) > 0 {
+
+		a, _ := strconv.Atoi(strings.Fields(string(previousPortOut))[0])
+
+		syscall.Kill(a, syscall.SIGTERM)
+		previousPort.Wait()
+	}
+
 	cmd := exec.Command("jupyter/.venv/bin/jupyter", "server", "--no-browser", fmt.Sprintf("--port=%d", port), "--IdentityProvider.token="+token)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -41,23 +58,37 @@ func (s *Server) Stop() {
 	s.cmd.Wait()
 }
 
-func (s *Server) Request(method, url string, body io.Reader) (string, error) {
-	req, err := http.NewRequest(method, s.URL+url, body)
-	if err != nil {
-		return "", err
+func Request[T any](s *Server, method, path string, in any) (T, error) {
+	var out T
+	var body io.Reader
+	if in != nil {
+		payload, err := json.Marshal(in)
+		if err != nil {
+			return out, err
+		} else {
+			body = bytes.NewReader(payload)
+		}
 	}
-
-	req.Header.Add("Authorization", "token "+s.Token)
+	req, err := http.NewRequest(method, s.URL+path, body)
+	if err != nil {
+		return out, err
+	}
+	req.Header.Add("Authorization", fmt.Sprintf("token %s", s.Token))
 	req.Header.Add("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	res, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "", err
+		return out, err
 	}
-	defer resp.Body.Close()
+	defer res.Body.Close()
+	data, err := io.ReadAll(res.Body)
 
-	data, err := io.ReadAll(resp.Body)
-	fmt.Print(string(data))
-
-	return string(data), nil
+	if res.StatusCode >= 400 {
+		msg, _ := io.ReadAll(res.Body)
+		return out, fmt.Errorf("jupyter %s %s: %d %s", method, path, res.StatusCode, msg)
+	}
+	if len(data) == 0 {
+		return out, nil
+	}
+	return out, json.Unmarshal(data, &out)
 }
