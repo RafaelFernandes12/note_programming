@@ -1,8 +1,9 @@
 module notes_program
 
-go 1.25.0
+go 1.26
 
 require (
+	github.com/coder/websocket v1.8.16
 	github.com/mattn/go-sqlite3 v1.14.53
 	github.com/wailsapp/wails/v2 v2.16.0
 )
