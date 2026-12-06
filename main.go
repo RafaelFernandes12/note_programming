@@ -2,9 +2,11 @@ package main
 
 import (
 	"embed"
+	"fmt"
 	"log"
 
 	"notes_program/internal/db"
+	"notes_program/internal/jupyter"
 	"notes_program/internal/notes"
 
 	"github.com/wailsapp/wails/v2"
@@ -16,13 +18,21 @@ import (
 var assets embed.FS
 
 func main() {
-	// Create an instance of the app structure
 	app := NewApp()
 	db, err := db.Open()
 	if err != nil {
 		log.Fatal("Error:", err.Error())
 	}
+
+	srv, err := jupyter.Start(8913)
+	jsv := jupyter.NewService(srv)
+	log.Printf("jupyter details %+v", srv)
+
+	if err != nil {
+		fmt.Printf("Erro ao inicial o jupyter")
+	}
 	defer db.Close()
+	defer srv.Stop()
 
 	// Create application with options
 	err = wails.Run(&options.App{
@@ -37,7 +47,8 @@ func main() {
 		OnShutdown:       app.shutdown,
 		Bind: []interface{}{
 			app,
-			notes.NewService(db),
+			notes.NewService(db, jsv),
+			jupyter.NewService(srv),
 		},
 	})
 	if err != nil {
