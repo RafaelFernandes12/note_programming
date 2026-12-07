@@ -1,15 +1,49 @@
-import { Link } from "react-router";
+import { useState } from "react";
 import { Create } from "../../wailsjs/go/notes/Service";
+import { StartSession, Websocket } from "../../wailsjs/go/jupyter/Service";
+import { jupyter } from "../../wailsjs/go/models";
 
 function Home() {
-  function createNote() {
-    Create("tchau paizao de la massa");
-  }
+  const [cells, setCells] = useState<jupyter.Cell[]>([]);
 
   return (
-    <Link to="/note/1" className="">
-      Nova nota(Ctrl+n)
-    </Link>
+    <div className="flex flex-col gap-2">
+      {cells.map((cell) => (
+        <input
+          key={cell.id}
+          placeholder="digite seu codigo"
+          value={cell.source}
+          onChange={(e) =>
+            setCells((prev) =>
+              prev.map((c) =>
+                c.id === cell.id ? { ...c, source: e.target.value } : c,
+              ),
+            )
+          }
+        />
+      ))}
+      <button
+        onClick={() =>
+          setCells((cell) => [
+            ...cell,
+            {
+              id: crypto.randomUUID(),
+              cell_type: "code",
+              source: "",
+              metadata: {},
+            },
+          ])
+        }
+        className=""
+      >
+        oi
+      </button>
+      <button onClick={() => Create("oi", cells)}>create cell</button>
+      <button onClick={() => StartSession("exemplo")}>start session</button>
+      <button onClick={() => Websocket("4e99d488-b611-4703-9e0e-35300ce9d817")}>
+        webscoket
+      </button>
+    </div>
   );
 }
 
