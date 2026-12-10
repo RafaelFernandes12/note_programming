@@ -1,9 +1,16 @@
+@token=token 6f4054723aa89fee0640e929b70982bcbcc8f8563bb52b31 
+@jupyterUrl=localhost:8913/api
+
 POST http://localhost:5000/create-note
-Content-Type: spplication/json
+Content-Type: application/json
 
 {
 
 }
+###
+
+GET http://localhost:5000/notebooks/nota-1.ipynb
+
 ###
 
 POST http://localhost:5000/kernel
@@ -15,9 +22,9 @@ Content-Type: spplication/json
 
 ###
 
-POST http://localhost:8914/api/kernels
+POST http://{{jupyterUrl}}/kernels
 Content-Type: application/json
-Authorization: token {{token}}
+Authorization: {{token}}  
 
 {
   "name": "python3"
@@ -25,16 +32,16 @@ Authorization: token {{token}}
 
 ###
 
-GET http://localhost:8888/api/kernels
+GET http://{{jupyterUrl}}/kernels
 Content-Type: application/json
-Authorization: token {{token}}
+Authorization: {{token}} 
 
 
 ###
 
-PUT http://localhost:8888/api/contents/rafinha.ipnyb
+PUT http://localhost:8888/api/contents/rafinha.ipynb
 Content-Type: application/json
-Authorization: token {{token}}
+Authorization: token 6d552e0acd47b77c60709545de7c070aaa8ad06f2598375f 
 
 {
     "type": "notebook",
@@ -63,4 +70,46 @@ Authorization: token {{token}}
         }
       ]
     }
+  }
+
+###
+
+# Debug: rodar "Debug API HTTP (porta 5001, sem janela)" no nvim antes
+GET http://localhost:5001/notebooks/rafinha.ipynb
+
+###
+
+# Debug: rodar "Debug API HTTP (porta 5001, sem janela)" no nvim antes
+POST http://localhost:5001/create-note
+Content-Type: application/json
+
+{
+  "title": "minha nota",
+  "body": "conteudo da nota"
+}
+
+### kulala-echo-local-websocket
+
+WEBSOCKET ws://{{jupyterUrl}}/kernels/4e99d488-b611-4703-9e0e-35300ce9d817/channels
+Authorization: {{token}}
+
+{
+    "channel": "shell",
+    "header": {
+      "msg_id": "exec-001",
+      "msg_type": "execute_request",
+      "username": "rafael",
+      "session": "sessao-kulala",
+      "version": "5.3"
+    },
+    "parent_header": {},
+    "metadata": {},
+    "content": {
+      "code": "x = 10\nprint(x + 143534)",
+      "silent": false,
+      "store_history": true,
+      "user_expressions": {},
+      "allow_stdin": false,
+      "stop_on_error": true
+    } 
   }
