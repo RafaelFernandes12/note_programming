@@ -2,12 +2,7 @@ package main
 
 import (
 	"embed"
-	"fmt"
 	"log"
-
-	"notes_program/internal/db"
-	"notes_program/internal/jupyter"
-	"notes_program/internal/notes"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -18,40 +13,42 @@ import (
 var assets embed.FS
 
 func main() {
-	app := NewApp()
-	db, err := db.Open()
+	app, err := NewApp()
 	if err != nil {
-		log.Fatal("Error:", err.Error())
+		log.Fatal("Erro ao iniciar: ", err)
 	}
+	log.Printf("dados em %s", app.Paths.Root)
 
-	srv, err := jupyter.Start(8913)
-	jsv := jupyter.NewService(srv)
-	log.Printf("jupyter details %+v", srv)
-
-	if err != nil {
-		fmt.Printf("Erro ao inicial o jupyter")
-	}
-	defer db.Close()
-	defer srv.Stop()
-
-	// Create application with options
 	err = wails.Run(&options.App{
-		Title:  "notes_program",
-		Width:  1024,
-		Height: 768,
+		Title:     "Notes Lab",
+		Width:     1400,
+		Height:    900,
+		MinWidth:  900,
+		MinHeight: 600,
+		// sem a barra de título do sistema: a barra das abas faz esse papel (arrastar,
+		// duplo clique para maximizar, botões de janela), como no Obsidian
+		Frameless: true,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
-		OnStartup:        app.startup,
-		OnShutdown:       app.shutdown,
+		BackgroundColour: &options.RGBA{R: 24, G: 24, B: 27, A: 1},
+		// arquivos soltos na janela chegam com o caminho no disco (imagens nas notas);
+		// o drag and drop do HTML continua valendo (árvore, abas)
+		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
+		OnStartup:   app.startup,
+		OnShutdown:  app.shutdown,
 		Bind: []interface{}{
-			app,
-			notes.NewService(db, jsv),
-			jupyter.NewService(srv),
+			app.Notes,
+			app.Envs,
+			app.Runner,
+			app.Terminal,
+			app.Files,
+			app.Lab,
+			app.Claude,
+			app.Sync,
 		},
 	})
 	if err != nil {
-		println("Error:", err.Error())
+		log.Fatal("Erro: ", err)
 	}
 }
