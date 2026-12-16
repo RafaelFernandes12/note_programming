@@ -1,13 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR" class="dark">
 <head>
     <meta charset="UTF-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>notes_program</title>
+    <title>Notes Lab</title>
+    <script>
+      window.EXCALIDRAW_ASSET_PATH = "/";
+      // O app não usa WebCodecs. No WebKitGTK sem aceleração de GPU (o padrão do Wails),
+      // criar um VideoDecoder aborta o processo da página quando o GStreamer escolhe um
+      // decodificador que exige contexto GL (ex.: o da NVIDIA). O noVNC testa H.264 com
+      // VideoDecoder ao carregar, o que derrubava o app ao abrir a tela de uma VM.
+      for (const k of ["VideoDecoder", "VideoEncoder", "AudioDecoder", "AudioEncoder", "ImageDecoder"]) {
+        try { delete window[k]; } catch (e) {}
+      }
+    </script>
 </head>
 <body>
 <div id="root"></div>
 <script src="./src/main.tsx" type="module"></script>
 </body>
 </html>
-
