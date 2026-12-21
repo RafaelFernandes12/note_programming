@@ -199,4 +199,8 @@ export interface SearchHit {
   title: string;
   path: string;
   snippet: string;
+  /** Linhas onde a busca aparece (até 5), sem a marcação do markdown. */
+  snippets: string[];
+  /** Quantas linhas da nota contêm a busca. */
+  matches: number;
 }

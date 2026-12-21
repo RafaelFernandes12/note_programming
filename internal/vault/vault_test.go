@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -581,5 +582,42 @@ func TestRenameAssetsDir(t *testing.T) {
 	// rodar de novo não faz nada
 	if n, err := v.RenameAssetsDir(backup); n != 0 || err != nil {
 		t.Fatalf("segunda vez: %d %v", n, err)
+	}
+}
+
+// A busca devolve cada linha onde o termo aparece, sem a marcação do markdown.
+func TestSearchSnippets(t *testing.T) {
+	v, _ := newVault(t)
+	n, _ := v.Create("Redes", "Handshake TCP", "")
+	body := "O TCP abre uma conexão em **três passos**.\n\n1. O cliente manda `SYN` com o seu número inicial.\n2. O servidor responde `SYN-ACK`, confirmando.\n3. O cliente confirma com `ACK`."
+	code := "tcpdump 'tcp[tcpflags] & tcp-syn != 0'"
+	if _, err := v.Save(n.ID, n.Title, nil, []Block{{ID: "a", Type: BlockMarkdown, Content: body}, {ID: "b", Type: BlockCode, Language: "bash", Content: code}}); err != nil {
+		t.Fatal(err)
+	}
+	o, _ := v.Create("", "Outra", "")
+	_, _ = v.Save(o.ID, o.Title, nil, []Block{{ID: "c", Type: BlockMarkdown, Content: "nada a ver"}})
+
+	hits := v.Search("syn")
+	if len(hits) != 1 || hits[0].ID != n.ID {
+		t.Fatalf("hits: %+v", hits)
+	}
+	h := hits[0]
+	want := []string{"O cliente manda SYN com o seu número inicial.", "O servidor responde SYN-ACK, confirmando.", "tcpdump 'tcp[tcpflags] & tcp-syn != 0'"}
+	if h.Matches != 3 || strings.Join(h.Snippets, "|") != strings.Join(want, "|") || h.Snippet != want[0] {
+		t.Fatalf("trechos: %d %q", h.Matches, h.Snippets)
+	}
+	// só no título: sem trechos
+	if hits := v.Search("handshake"); len(hits) != 1 || len(hits[0].Snippets) != 0 || hits[0].Matches != 0 {
+		t.Fatalf("título: %+v", hits)
+	}
+	// limite de trechos, mas a contagem é de todas as linhas
+	lines := make([]string, 8)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("- linha %d com porta", i)
+	}
+	_, _ = v.Save(o.ID, o.Title, nil, []Block{{ID: "c", Type: BlockMarkdown, Content: strings.Join(lines, "\n")}})
+	hits = v.Search("porta")
+	if len(hits) != 1 || hits[0].Matches != 8 || len(hits[0].Snippets) != maxSnippets || hits[0].Snippets[0] != "linha 0 com porta" {
+		t.Fatalf("limite: %+v", hits)
 	}
 }

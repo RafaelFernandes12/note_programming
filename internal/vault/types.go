@@ -105,7 +105,11 @@ type SearchHit struct {
 	EnvID   string `json:"envId"`
 	Title   string `json:"title"`
 	Path    string `json:"path"`
-	Snippet string `json:"snippet"`
+	Snippet string `json:"snippet"` // o primeiro trecho (o mesmo de Snippets[0])
+	// Snippets são as linhas onde a busca aparece (até maxSnippets), sem a
+	// marcação do markdown; Matches conta todas as linhas encontradas.
+	Snippets []string `json:"snippets"`
+	Matches  int      `json:"matches"`
 }
 
 // Change é um arquivo do ambiente criado/alterado durante uma execução da nota.

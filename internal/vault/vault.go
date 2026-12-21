@@ -1449,11 +1449,18 @@ func (v *Vault) Search(q string) []SearchHit {
 			at = -1
 		}
 		snip := ""
+		snips := []string{}
+		matches := 0
 		if at >= 0 {
-			snip = snippet(e.text, at, len(q))
+			snips, matches = lineSnippets(e.text, lq, maxSnippets)
+			if len(snips) == 0 {
+				snips = []string{snippet(e.text, at, len(q))}
+				matches = 1
+			}
+			snip = snips[0]
 		}
 		env, _ := v.envOf(e)
-		hits = append(hits, hit{SearchHit{ID: id, EnvID: env, Title: e.title, Path: e.rel, Snippet: snip}, inTitle, e.mod})
+		hits = append(hits, hit{SearchHit{ID: id, EnvID: env, Title: e.title, Path: e.rel, Snippet: snip, Snippets: snips, Matches: matches}, inTitle, e.mod})
 	}
 	v.mu.Unlock()
 	sort.Slice(hits, func(i, j int) bool {
@@ -1469,6 +1476,39 @@ func (v *Vault) Search(q string) []SearchHit {
 		out = append(out, h.SearchHit)
 	}
 	return out
+}
+
+// maxSnippets limita os trechos devolvidos por nota na busca.
+const maxSnippets = 5
+
+var (
+	mdLinePrefix = regexp.MustCompile(`^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)`)
+	mdInline     = strings.NewReplacer("**", "", "__", "", "==", "", "`", "", "<u>", "", "</u>", "", "[[", "", "]]", "")
+)
+
+// lineSnippets devolve as linhas de text que contêm lq (já em minúsculas), sem
+// a marcação do markdown, e quantas linhas contêm a busca no total.
+func lineSnippets(text, lq string, limit int) ([]string, int) {
+	out := []string{}
+	n := 0
+	for _, line := range strings.Split(text, "\n") {
+		if !strings.Contains(strings.ToLower(line), lq) {
+			continue
+		}
+		n++
+		if len(out) >= limit {
+			continue
+		}
+		clean := strings.Join(strings.Fields(mdInline.Replace(mdLinePrefix.ReplaceAllString(line, ""))), " ")
+		if !strings.Contains(strings.ToLower(clean), lq) {
+			clean = strings.Join(strings.Fields(line), " ") // a busca pegava a própria marcação
+		}
+		if at := strings.Index(strings.ToLower(clean), lq); at >= 0 && len(clean) > 160 && len(strings.ToLower(clean)) == len(clean) {
+			clean = snippet(clean, at, len(lq))
+		}
+		out = append(out, clean)
+	}
+	return out, n
 }
 
 // snippet devolve um trecho de text em volta da posição (em bytes) at.

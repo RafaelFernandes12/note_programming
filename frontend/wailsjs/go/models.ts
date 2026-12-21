@@ -746,6 +746,8 @@ export namespace vault {
 	    title: string;
 	    path: string;
 	    snippet: string;
+	    snippets: string[];
+	    matches: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new SearchHit(source);
@@ -758,6 +760,8 @@ export namespace vault {
 	        this.title = source["title"];
 	        this.path = source["path"];
 	        this.snippet = source["snippet"];
+	        this.snippets = source["snippets"];
+	        this.matches = source["matches"];
 	    }
 	}
 	export class TagCount {
