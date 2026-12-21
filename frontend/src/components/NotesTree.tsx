@@ -35,7 +35,7 @@ import type { NoteSummary } from "../lib/types";
 import { confirmDialog, promptDialog } from "./dialog";
 import { useSplitActions } from "./SplitView";
 import { useSync } from "../lib/sync";
-import { ContextMenu, EnvIcon, kindLabel, Modal, StatusDot, type MenuItem } from "./ui";
+import { ContextMenu, EnvIcon, kindLabel, STATUS_LABEL, Modal, StatusDot, type MenuItem } from "./ui";
 
 export const NOTES_ROOT = "/workspace/notes";
 
@@ -83,15 +83,15 @@ function countNotes(f: FolderNode): number {
 function fileIcon(path: string, cls: string) {
   const m = mediaKind(path);
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
-  if (m === "image") return <FileImage className={`${cls} text-cyan/80`} />;
-  if (m === "video") return <FileVideo className={`${cls} text-link/80`} />;
-  if (m === "audio") return <FileAudio className={`${cls} text-link/80`} />;
-  if (m === "pdf") return <FileText className={`${cls} text-red/80`} />;
-  if (/^(csv|tsv|xlsx?|ods)$/.test(ext)) return <FileSpreadsheet className={`${cls} text-green/80`} />;
-  if (/^(zip|tar|gz|tgz|xz|bz2|7z|rar|zst)$/.test(ext)) return <FileArchive className={`${cls} text-orange/80`} />;
+  if (m === "image") return <FileImage className={`${cls} text-cyan`} />;
+  if (m === "video") return <FileVideo className={`${cls} text-link`} />;
+  if (m === "audio") return <FileAudio className={`${cls} text-link`} />;
+  if (m === "pdf") return <FileText className={`${cls} text-red`} />;
+  if (/^(csv|tsv|xlsx?|ods)$/.test(ext)) return <FileSpreadsheet className={`${cls} text-green`} />;
+  if (/^(zip|tar|gz|tgz|xz|bz2|7z|rar|zst)$/.test(ext)) return <FileArchive className={`${cls} text-orange`} />;
   if (/^(epub|mobi|azw3?|djvu|docx?|odt|rtf|txt|md)$/.test(ext)) return <FileType2 className={`${cls} text-muted`} />;
   if (/^(py|js|ts|tsx|jsx|go|java|c|h|cpp|rs|sh|sql|ya?ml|json|toml|rb|php|lua|html|css|excalidraw)$/.test(ext))
-    return <FileCode2 className={`${cls} text-yellow/70`} />;
+    return <FileCode2 className={`${cls} text-yellow`} />;
   return <FileIcon className={`${cls} text-faint`} />;
 }
 
@@ -375,9 +375,11 @@ export default function NotesTree() {
     return items;
   };
 
-  const rowCls = "group flex h-[26px] w-full cursor-pointer items-center gap-1 rounded-[5px] pr-1 text-left text-[13.5px] hover:bg-[var(--ob-hover)]";
-  const ring = "outline-none focus-visible:ring-1 focus-visible:ring-accent/70";
-  const iconBtn = "rounded p-0.5 text-faint opacity-0 group-hover:opacity-100 hover:bg-line-strong hover:text-text";
+  const rowCls = "group flex h-[26px] w-full shrink-0 cursor-pointer items-center gap-1 rounded pr-2 text-left text-[13px] leading-[18px] hover:bg-hover";
+  const ring = "outline-none focus-visible:ring-1 focus-visible:ring-accent";
+  const iconBtn = "flex size-5 items-center justify-center rounded text-muted opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-text";
+  // dentro de pasta: recuo de 15px e uma guia vertical, como no design
+  const childPad = (depth: number) => (depth === 0 ? 26 : 12);
 
   const renderFolder = (node: FolderNode, depth: number) => (
     <>
@@ -393,8 +395,8 @@ export default function NotesTree() {
               data-open={open}
               data-path={f.path}
               tabIndex={-1}
-              className={`${rowCls} ${ring} text-text ${dropTarget === key ? "bg-accent/20 ring-1 ring-accent/50" : ""}`}
-              style={{ paddingLeft: 6 + depth * 12 }}
+              className={`${rowCls} ${ring} text-muted hover:text-text ${dropTarget === key ? "bg-accent-soft ring-1 ring-accent" : ""}`}
+              style={{ paddingLeft: 8 }}
               onClick={() => toggle(f.path)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -404,20 +406,24 @@ export default function NotesTree() {
               {...dragProps({ kind: "path", path: f.path })}
               {...dropProps(key, f.path)}
             >
-              <ChevronRight className={`size-3.5 shrink-0 text-faint transition-transform ${open ? "rotate-90" : ""}`} />
+              <ChevronRight className={`size-3.5 shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
               <span className="min-w-0 flex-1 truncate">{f.name}</span>
               <button className={iconBtn} title="Nova nota nesta pasta" onClick={(e) => (e.stopPropagation(), newNote(f.path))}>
                 <FilePlus2 className="size-3.5" />
               </button>
             </div>
-            {open && renderFolder(f, depth + 1)}
+            {open && (
+              <div className="pl-[15px]">
+                <div className="flex flex-col gap-px border-l border-line pl-0.5">{renderFolder(f, depth + 1)}</div>
+              </div>
+            )}
           </div>
         );
       })}
       {node.notes.map((n) => {
         const active = n.id === currentId;
         const env = envById.get(n.envId);
-        const showEnv = n.envMissing || (env && !env.isDefault);
+        const showEnv = n.envMissing || !!env;
         return (
           <div
             key={n.id}
@@ -467,20 +473,23 @@ export default function NotesTree() {
                 ],
               });
             }}
-            className={`${rowCls} ${ring} ${active ? "bg-[var(--ob-active)] text-text" : "text-text"}`}
-            style={{ paddingLeft: 6 + depth * 12 + 14 }}
+            aria-current={active ? "page" : undefined}
+            className={`${rowCls} ${ring} ${active ? "bg-hover text-text" : "text-muted hover:text-text"}`}
+            style={{ paddingLeft: childPad(depth) }}
             title={`${NOTES_ROOT}/${n.path}${env ? ` · roda em ${env.name}` : ""}`}
           >
             <span className="min-w-0 flex-1 truncate">{n.title}</span>
             {showEnv && (
               <span
-                className={`relative flex shrink-0 items-center ${n.envMissing ? "text-orange/80" : "text-faint"}`}
-                title={n.envMissing ? `O ambiente "${n.envName}" não existe; a nota roda no main` : `Roda em ${env?.name} (${env ? kindLabel(env) : ""})`}
+                className={`flex shrink-0 items-center gap-[5px] ${n.envMissing ? "text-orange" : "text-faint"}`}
+                title={
+                  n.envMissing
+                    ? `O ambiente "${n.envName}" não existe; a nota roda no main`
+                    : `Roda em ${env?.name} (${env ? kindLabel(env) : ""}, ${env ? STATUS_LABEL[env.status] : ""})`
+                }
               >
                 {n.envMissing ? <TriangleAlert className="size-3.5" /> : env && <EnvIcon kind={env.kind} className="size-3.5" />}
-                {env && !n.envMissing && (
-                  <StatusDot status={env.status} className="absolute -right-0.5 -bottom-0.5 size-1.5 ring-1 ring-[var(--ob-bg-2)]" />
-                )}
+                {env && !n.envMissing && <StatusDot status={env.status} />}
               </span>
             )}
           </div>
@@ -533,19 +542,25 @@ export default function NotesTree() {
                 ],
               });
             }}
-            className={`${rowCls} ${ring} ${active ? "bg-[var(--ob-active)] text-text" : "text-muted"}`}
-            style={{ paddingLeft: 6 + depth * 12 + 14 }}
+            aria-current={active ? "page" : undefined}
+            className={`${rowCls} ${ring} gap-1.5 ${active ? "bg-hover text-text" : "text-muted hover:text-text"}`}
+            style={{ paddingLeft: childPad(depth) }}
             title={`${NOTES_ROOT}/${p}`}
           >
-            <span className="min-w-0 flex-1 truncate">{baseName(p).replace(/\.[^.]+$/, "") || baseName(p)}</span>
+            <span className="flex shrink-0 items-center">{fileIcon(p, "size-3.5")}</span>
+            <span className="min-w-0 flex-1 truncate">
+              {baseName(p).includes(".") && !baseName(p).startsWith(".") ? (
+                <>
+                  {baseName(p).replace(/\.[^.]+$/, "")}
+                  <span className="text-faint">.{baseName(p).split(".").pop()}</span>
+                </>
+              ) : (
+                baseName(p)
+              )}
+            </span>
             {!!syncStatus?.config.remote && notSynced.has(p) && (
               <span className="flex shrink-0 items-center text-faint" title={`Fica só neste computador (maior que ${syncStatus.config.maxFileMB} MB)`}>
-                <CloudOff className="size-3" />
-              </span>
-            )}
-            {baseName(p).includes(".") && (
-              <span className="flex shrink-0 items-center" title={`.${baseName(p).split(".").pop()}`}>
-                {fileIcon(p, "size-3.5")}
+                <CloudOff className="size-3.5" />
               </span>
             )}
           </div>
@@ -558,7 +573,7 @@ export default function NotesTree() {
   return (
     <div
       ref={root}
-      className={`flex min-h-full flex-col rounded-md pb-8 ${dropTarget === "root" ? "bg-accent/10" : ""}`}
+      className={`flex min-h-full flex-col gap-px rounded pb-8 ${dropTarget === "root" ? "bg-accent-soft" : ""}`}
       onKeyDown={onTreeKey}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -566,23 +581,23 @@ export default function NotesTree() {
       }}
       {...dropProps("root", "")}
     >
-      <div className="mb-1 flex items-center justify-center gap-0.5 pb-1" title={`O cofre aparece em ${NOTES_ROOT} em todos os ambientes`}>
-        <button className="ob-icon p-1.5" title="Nova nota" onClick={() => newNote("")}>
+      <div className="-mx-2 mb-1 flex h-9 shrink-0 items-center justify-center gap-1" title={`O cofre aparece em ${NOTES_ROOT} em todos os ambientes`}>
+        <button className="ob-icon" title="Nova nota" aria-label="Nova nota" onClick={() => newNote("")}>
           <FilePlus2 className="size-4" />
         </button>
-        <button className="ob-icon p-1.5" title="Nova pasta" onClick={() => newFolder("")}>
+        <button className="ob-icon" title="Nova pasta" aria-label="Nova pasta" onClick={() => newFolder("")}>
           <FolderPlus className="size-4" />
         </button>
-        <button className="ob-icon p-1.5" title="Recolher todas as pastas" onClick={() => setExpanded({})}>
+        <button className="ob-icon" title="Recolher pastas" aria-label="Recolher pastas" onClick={() => setExpanded({})}>
           <ChevronsDownUp className="size-4" />
         </button>
       </div>
       {error && (
-        <p className="mx-1 mb-1 rounded bg-red/10 px-2 py-1 text-xs text-red" onClick={() => setError("")}>
+        <p className="mx-1 mb-1 rounded bg-red-soft px-2 py-1 text-[12px] text-red" onClick={() => setError("")}>
           {error}
         </p>
       )}
-      {empty ? <p className="px-2 py-1 text-xs text-faint">O cofre está vazio. Crie uma nota ou uma pasta.</p> : renderFolder(tree, 0)}
+      {empty ? <p className="px-2 py-1 text-[12px] text-muted">O cofre está vazio. Crie uma nota ou uma pasta.</p> : renderFolder(tree, 0)}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
       {moving && (
         <FolderPicker
