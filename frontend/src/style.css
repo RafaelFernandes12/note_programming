@@ -1,67 +1,79 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Tokens do design (Prancheta, arquivo "Notes Lab"): tema escuro no estilo do Obsidian, com o roxo dele.
+   Use as classes geradas (bg-chrome, text-muted, border-line, text-link…) em vez de cores fixas. */
 @theme {
-  --font-sans: "Inter", -apple-system, "Segoe UI", Ubuntu, Cantarell, "Noto Sans", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, monospace;
-  --color-accent: #a78bfa;
-  --color-accent-strong: #8b5cf6;
-  /* cinzas neutros (estilo Obsidian escuro) no lugar do zinc azulado */
-  --color-zinc-50: #f6f6f6;
-  --color-zinc-100: #ececec;
-  --color-zinc-200: #dadada;
-  --color-zinc-300: #c2c2c2;
-  --color-zinc-400: #a3a3a3;
-  --color-zinc-500: #828282;
-  --color-zinc-600: #626262;
-  --color-zinc-700: #454545;
-  --color-zinc-800: #363636;
-  --color-zinc-900: #262626;
-  --color-zinc-950: #1a1a1a;
+  --font-sans: "Inter Variable", "Inter", -apple-system, "Segoe UI", Ubuntu, Cantarell, "Noto Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+  --color-bg: #1c1c1c; /* fundo da nota */
+  --color-alt: #232323; /* fundo do código */
+  --color-chrome: #282828; /* laterais, abas e barra de status */
+  --color-raise: #333333; /* menus, janelas e campos */
+  --color-line: #333333;
+  --color-line-strong: #3f3f3f;
+  --color-edge: #555555;
+  --color-text: #dadada;
+  --color-muted: #b3b3b3;
+  --color-faint: #a3a3a3; /* texto mais apagado permitido (mínimo 4,5:1) */
+  --color-accent: #8a5cf5; /* roxo do Obsidian: foco e seleção */
+  --color-fill: #7a4ce8; /* botão principal */
+  --color-link: #a68af9; /* links, tags e texto em destaque */
+  --color-accent-soft: #8a5cf52e;
+  --color-hover: #ffffff11;
+  --color-veil: #0a0a0a99;
+  --color-green: #44cf6e;
+  --color-orange: #e9973f;
+  --color-yellow: #e0de71;
+  --color-red: #ff6b70;
+  --color-red-soft: #fb464c1f;
+  --color-orange-soft: #e9973f1f;
+  --color-cyan: #53dfdd;
+  --color-pink: #fa99cd;
+  --color-purple: #a882ff;
+  --color-term: #141414;
 }
 
-/* superfícies do app */
+/* nomes antigos, usados no CSS abaixo */
 :root {
-  --ob-bg: #1e1e1e; /* área da nota */
-  --ob-bg-2: #262626; /* barras laterais, faixa de ícones, cabeçalho das abas */
-  --ob-bg-3: #2a2a2a;
-  --ob-border: #363636;
-  --ob-hover: rgba(255, 255, 255, 0.065);
-  --ob-active: rgba(255, 255, 255, 0.1);
-  --ob-text: #dadada;
-  --ob-muted: #a3a3a3;
-  --ob-faint: #6b6b6b;
-  --ob-accent: #8b6cf0;
+  color-scheme: dark; /* controles nativos (select, scrollbar) no tema escuro */
+  --ob-bg: var(--color-bg);
+  --ob-bg-2: var(--color-chrome);
+  --ob-bg-3: var(--color-raise);
+  --ob-border: var(--color-line);
+  --ob-hover: var(--color-hover);
+  --ob-active: var(--color-hover);
+  --ob-text: var(--color-text);
+  --ob-muted: var(--color-muted);
+  --ob-faint: var(--color-faint);
+  --ob-accent: var(--color-accent);
 }
 .ob-bg {
-  background: var(--ob-bg);
+  background: var(--color-bg);
 }
 .ob-bg-2 {
-  background: var(--ob-bg-2);
+  background: var(--color-chrome);
 }
 .ob-border {
-  border-color: var(--ob-border) !important;
+  border-color: var(--color-line) !important;
 }
-/* botões de ícone (faixa, cabeçalhos) */
+/* botões de ícone (faixa, cabeçalhos): 28×28, raio 4, ícone 16 */
 .ob-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
-  color: var(--ob-muted);
-  padding: 6px;
+  border-radius: 4px;
+  color: var(--color-muted);
+  min-width: 28px;
+  height: 28px;
 }
 .ob-icon:hover {
-  background: var(--ob-hover);
-  color: var(--ob-text);
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 .ob-icon.active {
-  background: var(--ob-active);
-  color: var(--ob-text);
-}
-
-:root {
-  color-scheme: dark; /* controles nativos (select, scrollbar) no tema escuro */
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
 html,
@@ -69,19 +81,32 @@ body,
 #root {
   height: 100%;
   margin: 0;
-  background: #1e1e1e;
-  color: #dadada;
+  background: var(--color-bg);
+  color: var(--color-text);
   font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: rgba(139, 92, 246, 0.35);
+  background: #8a5cf559;
+}
+
+/* foco do teclado sempre visível */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+.cm-editor :focus-visible,
+.cm-content:focus-visible {
+  outline: none;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #424242 transparent;
+  scrollbar-color: var(--color-line-strong) transparent;
 }
 
 /* CodeMirror dentro dos blocos */
