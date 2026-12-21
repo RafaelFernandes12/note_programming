@@ -23,21 +23,22 @@ export default function StatusBar() {
   }, [a]);
   if (!a || !counts) return null;
   const env = a.env;
+  const save = { saved: "Salvo", dirty: "Editando…", saving: "Salvando…", error: "Não salvo" }[a.saveState];
   return (
     <div
-      className="ob-bg-2 ob-border pointer-events-auto absolute right-0 bottom-0 z-30 flex items-center gap-3 rounded-tl-md border-t border-l px-2.5 py-0.5 text-[11px]"
-      style={{ color: "var(--ob-muted)" }}
+      role="status"
+      className="pointer-events-auto absolute right-0 bottom-0 z-30 flex h-[27px] items-center gap-4 rounded-tl-lg border-t border-l border-line bg-chrome px-3.5 text-[12px] leading-[18px] text-muted"
     >
+      <span className={a.saveState === "error" ? "text-red" : undefined}>{save}</span>
       <span>
-        {backlinks} {backlinks === 1 ? "backlink" : "backlinks"}
+        {backlinks} {backlinks === 1 ? "link para esta nota" : "links para esta nota"}
       </span>
-      <span>
+      <span title={`${counts.chars} caracteres`}>
         {counts.words} {counts.words === 1 ? "palavra" : "palavras"}
       </span>
-      <span>{counts.chars} caracteres</span>
       {env && (
-        <span className="flex items-center gap-1" title={`A nota roda em ${env.name}`}>
-          <StatusDot status={env.status} className="size-1.5" /> {env.name} · {STATUS_LABEL[env.status] ?? env.status}
+        <span className="flex items-center gap-1.5" title={`A nota roda em ${env.name}`}>
+          <StatusDot status={env.status} /> {env.name} {env.status === "running" ? "ligado" : STATUS_LABEL[env.status]}
         </span>
       )}
     </div>

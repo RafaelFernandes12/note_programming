@@ -1,4 +1,4 @@
-import { Columns2, File, FileText, Sparkles, Home, Monitor, Network, PanelLeft, PanelRight, Plus, Server, X } from "lucide-react";
+import { Columns2, File, FileText, MessageSquare, House, Monitor, GitFork, PanelRight, Plus, Server, X } from "lucide-react";
 import { useState } from "react";
 import { WindowToggleMaximise } from "../../wailsjs/runtime/runtime";
 import { WINDOW_CONTROLS_WIDTH } from "./WindowControls";
@@ -17,10 +17,10 @@ function describe(path: string, titleOf: (id: string) => string | undefined, env
   if (m) return { icon: <Monitor className="size-3.5 shrink-0" />, title: `Tela: ${envName(m[1]) ?? "VM"}` };
   m = path.match(/^\/file\/(.+)$/);
   if (m) return { icon: <File className="size-3.5 shrink-0" />, title: decodeURIComponent(m[1]).split("/").pop()! };
-  if (path === "/claude") return { icon: <Sparkles className="size-3.5 shrink-0" />, title: "Claude" };
-  if (path === "/graph") return { icon: <Network className="size-3.5 shrink-0" />, title: "Grafo" };
+  if (path === "/claude") return { icon: <MessageSquare className="size-3.5 shrink-0" />, title: "Claude" };
+  if (path === "/graph") return { icon: <GitFork className="size-3.5 shrink-0" />, title: "Grafo" };
   if (path === "/envs") return { icon: <Server className="size-3.5 shrink-0" />, title: "Ambientes" };
-  return { icon: <Home className="size-3.5 shrink-0" />, title: "Início" };
+  return { icon: <House className="size-3.5 shrink-0" />, title: "Início" };
 }
 
 function toggleMax() {
@@ -31,9 +31,25 @@ function toggleMax() {
   }
 }
 
+/** Curvas nos cantos de baixo da aba ativa, que a "encaixam" no conteúdo (como no Obsidian). */
+function TabCurves() {
+  return (
+    <>
+      <svg width="10" height="10" viewBox="0 0 10 10" className="pointer-events-none absolute bottom-0 -left-2.5">
+        <path d="M10 0V10H0A10 10 0 0 0 10 0z" fill="var(--color-bg)" />
+        <path d="M0 9.5A9.5 9.5 0 0 0 9.5 0" fill="none" stroke="var(--color-line)" />
+      </svg>
+      <svg width="10" height="10" viewBox="0 0 10 10" className="pointer-events-none absolute -right-2.5 bottom-0 -scale-x-100">
+        <path d="M10 0V10H0A10 10 0 0 0 10 0z" fill="var(--color-bg)" />
+        <path d="M0 9.5A9.5 9.5 0 0 0 9.5 0" fill="none" stroke="var(--color-line)" />
+      </svg>
+    </>
+  );
+}
+
 /** Abas acima da nota, com voltar/avançar e os botões das barras laterais. */
 export default function TabBar({ leftEdge = true, rightEdge = true, focused = true }: { leftEdge?: boolean; rightEdge?: boolean; focused?: boolean }) {
-  const { notes, envById, leftOpen, setLeftOpen, rightOpen, setRightOpen } = useData();
+  const { notes, envById, rightOpen, setRightOpen } = useData();
   const t = useTabs();
   const [dragging, setDragging] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
@@ -44,8 +60,8 @@ export default function TabBar({ leftEdge = true, rightEdge = true, focused = tr
 
   return (
     <div
-      className={`ob-bg-2 drag-region flex h-10 shrink-0 items-end gap-0 px-1 ${overBar ? "bg-accent/10" : ""}`}
-      style={{ paddingRight: rightEdge && !rightOpen ? WINDOW_CONTROLS_WIDTH + 4 : undefined }}
+      className={`drag-region relative flex h-10 shrink-0 items-end bg-chrome ${leftEdge ? "pl-3" : "pl-2"} ${overBar ? "bg-accent-soft" : ""}`}
+      style={{ paddingRight: rightEdge && !rightOpen ? WINDOW_CONTROLS_WIDTH : undefined }}
       onDoubleClick={(e) => e.target === e.currentTarget && toggleMax()}
       onDragOver={(e) => {
         // aba do grupo dividido solta aqui: volta para as abas principais
@@ -62,18 +78,16 @@ export default function TabBar({ leftEdge = true, rightEdge = true, focused = tr
         split.toMain(key);
       }}
     >
-      <div className={`flex h-full shrink-0 items-center ${leftEdge ? "" : "hidden"}`}>
-        <button className="ob-icon p-1.5" onClick={() => setLeftOpen((o) => !o)} title={`${leftOpen ? "Esconder" : "Mostrar"} a barra esquerda (${formatCombo("Ctrl+B")})`}>
-          <PanelLeft className="size-4" />
-        </button>
-      </div>
-      <div className="flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto pl-1" onDoubleClick={(e) => e.target === e.currentTarget && toggleMax()}>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-line" />
+      <div role="tablist" className="flex h-full min-w-0 flex-1 items-end overflow-x-auto overflow-y-hidden px-2.5" style={{ scrollbarWidth: "none" }} onDoubleClick={(e) => e.target === e.currentTarget && toggleMax()}>
         {t.tabs.map((tab, i) => {
           const d = describe(t.current(tab), titleOf, envName);
           const active = tab.key === t.active;
           return (
             <div
               key={tab.key}
+              role="tab"
+              aria-selected={active}
               draggable
               onDragStart={(e) => {
                 setDragging(tab.key);
@@ -104,29 +118,39 @@ export default function TabBar({ leftEdge = true, rightEdge = true, focused = tr
                 });
               }}
               title={`${d.title}${i < 9 ? ` (Ctrl+${i + 1})` : ""}`}
-              className={`ob-tab group relative flex h-8 max-w-56 min-w-28 shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md pr-1 pl-2.5 text-[12.5px] ${
-                active ? "active" : ""
+              className={`ob-tab group relative flex h-[33px] min-w-0 cursor-pointer items-center gap-1.5 text-[13px] ${
+                active ? "active z-10 shrink-0 basis-[200px] pr-2 pl-3" : "shrink basis-[150px] pr-2 pl-4"
               } ${active && !focused ? "unfocused" : ""} ${dragging === tab.key ? "opacity-50" : ""}`}
             >
-              {d.icon}
-              <span className="min-w-0 flex-1 truncate">{d.title}</span>
+              {active && <TabCurves />}
+              <span className={active ? "text-muted" : "text-faint"}>{d.icon}</span>
+              <span className="min-w-0 flex-1 truncate leading-[33px]">{d.title}</span>
               <button
                 onClick={(e) => (e.stopPropagation(), t.close(tab.key))}
-                className={`rounded p-0.5 text-faint hover:bg-[var(--ob-active)] hover:text-text ${active ? "" : "opacity-0 group-hover:opacity-100"}`}
+                className={`flex size-6 shrink-0 items-center justify-center rounded text-muted hover:bg-hover hover:text-text ${active ? "" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
                 title="Fechar (Ctrl+W)"
+                aria-label="Fechar aba"
               >
-                <X className="size-3" />
+                <X className="size-3.5" />
               </button>
             </div>
           );
         })}
-        <button className="ob-icon mb-1 ml-0.5 shrink-0 p-1" onClick={() => t.openNewTab()} title="Nova aba (Ctrl+T)">
-          <Plus className="size-4" />
-        </button>
+        <div className="flex h-[33px] shrink-0 items-center pl-1.5">
+          <button className="ob-icon" onClick={() => t.openNewTab()} title="Nova aba (Ctrl+T)" aria-label="Nova aba">
+            <Plus className="size-4" />
+          </button>
+        </div>
       </div>
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
-      <div className={`flex h-full shrink-0 items-center ${rightEdge ? "" : "hidden"}`}>
-        <button className="ob-icon p-1.5" onClick={() => setRightOpen((o) => !o)} title={`${rightOpen ? "Esconder" : "Mostrar"} o painel direito (${formatCombo("Ctrl+Alt+B")})`}>
+      <div className={`flex h-10 shrink-0 items-center pr-1.5 ${rightEdge ? "" : "hidden"}`}>
+        <button
+          className={`ob-icon ${rightOpen ? "active" : ""}`}
+          onClick={() => setRightOpen((o) => !o)}
+          title={`${rightOpen ? "Esconder" : "Mostrar"} o painel direito (${formatCombo("Ctrl+Alt+B")})`}
+          aria-label="Mostrar ou esconder o painel"
+          aria-pressed={rightOpen}
+        >
           <PanelRight className="size-4" />
         </button>
       </div>

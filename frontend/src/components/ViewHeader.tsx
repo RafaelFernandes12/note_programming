@@ -21,29 +21,29 @@ export default function ViewHeader({
   const tabs = useTabs();
   const t = navOverride ?? tabs;
   return (
-    <div className="flex h-10 shrink-0 items-center gap-1 px-2 text-sm">
-      {nav && (
-        <>
-          <button className="ob-icon p-1" onClick={t.back} disabled={!t.canBack} title={`Voltar (${formatCombo("Alt+ArrowLeft")})`}>
-            <ArrowLeft className="size-4" />
-          </button>
-          <button className="ob-icon p-1" onClick={t.forward} disabled={!t.canForward} title={`Avançar (${formatCombo("Alt+ArrowRight")})`}>
-            <ArrowRight className="size-4" />
-          </button>
-        </>
-      )}
-      <div className="flex min-w-0 flex-1 items-center justify-center gap-1 truncate px-2 text-[13px]">
+    <div className="flex h-10 shrink-0 items-center px-3">
+      <div className="flex w-[140px] shrink-0 items-center gap-0.5">
+        {nav && (
+          <>
+            <button className="ob-icon disabled:opacity-40" onClick={t.back} disabled={!t.canBack} title={`Voltar (${formatCombo("Alt+ArrowLeft")})`} aria-label="Voltar">
+              <ArrowLeft className="size-4" />
+            </button>
+            <button className="ob-icon disabled:opacity-40" onClick={t.forward} disabled={!t.canForward} title={`Avançar (${formatCombo("Alt+ArrowRight")})`} aria-label="Avançar">
+              <ArrowRight className="size-4" />
+            </button>
+          </>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 items-center justify-center gap-[5px] truncate text-[13px] leading-[18px]">
         {crumbs.map((c, i) => (
-          <span key={i} className="flex shrink-0 items-center gap-1" style={{ color: "var(--ob-faint)" }}>
+          <span key={i} className="flex shrink-0 items-center gap-[5px] text-faint">
             {c}
             <span>/</span>
           </span>
         ))}
-        <span className="truncate" style={{ color: "var(--ob-text)" }}>
-          {title}
-        </span>
+        <span className="truncate text-muted">{title}</span>
       </div>
-      <div className="flex shrink-0 items-center gap-0.5">{right}</div>
+      <div className="flex w-[140px] shrink-0 items-center justify-end gap-0.5">{right}</div>
     </div>
   );
 }
