@@ -298,6 +298,8 @@ function build(state: EditorState, cfg: LiveConfig): DecorationSet {
             out.push(hide.range(n.from, end)); // a caixinha substitui o "-"
           } else if (item?.parent?.name === "BulletList") {
             out.push(Decoration.replace({ widget: new BulletWidget() }).range(n.from, n.to));
+          } else if (item?.parent?.name === "OrderedList") {
+            out.push(Decoration.mark({ class: "md-olnum" }).range(n.from, n.to));
           }
           break;
         }
@@ -491,13 +493,13 @@ const highlight = HighlightStyle.define([
 
 const theme = EditorView.theme(
   {
-    "&": { backgroundColor: "transparent", color: "var(--ob-text)", fontSize: "16px" },
+    "&": { backgroundColor: "transparent", color: "var(--color-text)", fontSize: "16px" },
     "&.cm-focused": { outline: "none" },
-    ".cm-scroller": { fontFamily: "inherit", lineHeight: "1.7", overflow: "visible" },
-    ".cm-content": { padding: "2px 0", caretColor: "#c4b5fd" },
+    ".cm-scroller": { fontFamily: "inherit", lineHeight: "25px", overflow: "visible" },
+    ".cm-content": { padding: "0", caretColor: "var(--color-link)" },
     ".cm-line": { padding: "0" },
-    ".cm-cursor": { borderLeftColor: "#c4b5fd", borderLeftWidth: "2px" },
-    ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection": { backgroundColor: "rgba(139, 92, 246, 0.32) !important" },
+    ".cm-cursor": { borderLeftColor: "var(--color-link)", borderLeftWidth: "2px" },
+    ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection": { backgroundColor: "#8a5cf559 !important" },
     ".cm-placeholder": { color: "var(--ob-faint)" },
     ".cm-gutters": { display: "none" },
   },
