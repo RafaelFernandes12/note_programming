@@ -40,16 +40,16 @@ function Confirm({ o, done }: { o: ConfirmOptions; done: (v: { ok: boolean; chec
       onClose={cancel}
       footer={
         <>
-          <Button variant="ghost" onClick={cancel}>
+          <Button autoFocus className="focus:outline focus:outline-1 focus:-outline-offset-1 focus:outline-accent" onClick={cancel}>
             Cancelar
           </Button>
-          <Button autoFocus variant={o.danger ? "danger" : "primary"} onClick={() => done({ ok: true, checked })}>
+          <Button variant={o.danger ? "danger" : "primary"} onClick={() => done({ ok: true, checked })}>
             {o.confirmLabel ?? "Confirmar"}
           </Button>
         </>
       }
     >
-      <div className="space-y-3 px-4 py-3 text-sm text-text">
+      <div className="space-y-2 px-6 pt-2 pb-1 text-[14px] leading-[21px] text-muted">
         {o.message}
         {o.checkbox && (
           <label className="flex items-center gap-2 text-text">
@@ -75,7 +75,7 @@ function Prompt(p: { title: string; initial: string; placeholder: string; done: 
       onClose={() => p.done(null)}
       footer={
         <>
-          <Button variant="ghost" onClick={() => p.done(null)}>
+          <Button onClick={() => p.done(null)}>
             Cancelar
           </Button>
           <Button variant="primary" disabled={!v.trim()} onClick={() => p.done(v.trim())}>
@@ -84,7 +84,7 @@ function Prompt(p: { title: string; initial: string; placeholder: string; done: 
         </>
       }
     >
-      <div className="px-4 py-3">
+      <div className="px-6 pt-2 pb-1">
         <input
           autoFocus
           className={`${inputClass} w-full`}
