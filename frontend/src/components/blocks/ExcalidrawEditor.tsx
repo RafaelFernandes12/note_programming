@@ -15,16 +15,16 @@ export default function ExcalidrawEditor({ content, onDone, onCancel }: Props) {
   const latest = useRef<Scene>(initial);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-zinc-800 px-3">
-        <span className="text-sm text-zinc-400">Desenho</span>
+    <div className="fixed inset-0 z-50 flex flex-col bg-bg">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
+        <span className="text-sm text-muted">Desenho</span>
         <div className="ml-auto flex gap-2">
-          <button onClick={onCancel} className="h-7 rounded-md px-3 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100">
+          <button onClick={onCancel} className="h-7 rounded-md px-3 text-sm text-muted hover:bg-raise hover:text-text">
             Descartar
           </button>
           <button
             onClick={() => onDone(serializeScene(latest.current))}
-            className="h-7 rounded-md bg-violet-600 px-3 text-sm font-medium text-white hover:bg-violet-500"
+            className="h-7 rounded-md bg-fill px-3 text-sm font-medium text-white hover:bg-accent"
           >
             Concluir
           </button>

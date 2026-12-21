@@ -49,11 +49,11 @@ function Confirm({ o, done }: { o: ConfirmOptions; done: (v: { ok: boolean; chec
         </>
       }
     >
-      <div className="space-y-3 px-4 py-3 text-sm text-zinc-300">
+      <div className="space-y-3 px-4 py-3 text-sm text-text">
         {o.message}
         {o.checkbox && (
-          <label className="flex items-center gap-2 text-zinc-200">
-            <input type="checkbox" className="accent-violet-500" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+          <label className="flex items-center gap-2 text-text">
+            <input type="checkbox" className="accent-accent" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
             {o.checkbox.label}
           </label>
         )}

@@ -18,11 +18,11 @@ export default function EnvironmentsPage() {
         <div className="flex items-end gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Ambientes</h1>
-            <p className="mt-1 max-w-2xl text-sm text-zinc-400">
-              Cada nota roda num ambiente: um container ou uma VM do VirtualBox (o <b className="font-medium text-zinc-300">main</b>{" "}
-              é o padrão). O cofre de notas aparece em <code className="text-zinc-300">/workspace/notes</code> em todos eles, e o
+            <p className="mt-1 max-w-2xl text-sm text-muted">
+              Cada nota roda num ambiente: um container ou uma VM do VirtualBox (o <b className="font-medium text-text">main</b>{" "}
+              é o padrão). O cofre de notas aparece em <code className="text-text">/workspace/notes</code> em todos eles, e o
               código roda na pasta da nota. O ambiente liga quando você abre uma nota dele e desliga (VMs: suspende) quando nada mais
-              o usa. Ligar por aqui deixa o ambiente <b className="font-medium text-zinc-300">fixado</b>: ele só desliga pelo botão.
+              o usa. Ligar por aqui deixa o ambiente <b className="font-medium text-text">fixado</b>: ele só desliga pelo botão.
             </p>
           </div>
           <Button variant="primary" className="ml-auto" onClick={() => setCreating(true)}>
@@ -69,21 +69,21 @@ function SystemBar({ onBuilt }: { onBuilt: () => void }) {
 
   if (!system) return null;
   const pill = (ok: boolean, label: string, err?: string) => (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs ${ok ? "bg-emerald-500/10 text-emerald-300" : "bg-red-500/10 text-red-300"}`} title={err}>
-      <span className={`size-1.5 rounded-full ${ok ? "bg-emerald-400" : "bg-red-400"}`} />
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs ${ok ? "bg-green/10 text-green" : "bg-red/10 text-red"}`} title={err}>
+      <span className={`size-1.5 rounded-full ${ok ? "bg-green" : "bg-red"}`} />
       {label}
     </span>
   );
 
   return (
-    <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3">
+    <div className="mt-6 rounded-xl border border-line bg-chrome/40 p-3">
       <div className="flex flex-wrap items-center gap-2">
         {pill(system.docker, "Docker", system.dockerError)}
         {pill(system.vbox, "VirtualBox", system.vboxError)}
         {system.docker && (
-          <span className="ml-auto flex items-center gap-2 text-xs text-zinc-400">
-            Imagem padrão <code className="text-zinc-300">notes-lab/polyglot</code>:
-            {system.polyglot ? <span className="text-emerald-300">pronta</span> : <span className="text-amber-300">não construída</span>}
+          <span className="ml-auto flex items-center gap-2 text-xs text-muted">
+            Imagem padrão <code className="text-text">notes-lab/polyglot</code>:
+            {system.polyglot ? <span className="text-green">pronta</span> : <span className="text-orange">não construída</span>}
             <Button
               size="sm"
               disabled={building}
@@ -97,7 +97,7 @@ function SystemBar({ onBuilt }: { onBuilt: () => void }) {
               <Hammer className="size-3" /> {building ? "Construindo…" : system.polyglot ? "Reconstruir" : "Construir"}
             </Button>
             {log.length > 0 && (
-              <button className="text-zinc-500 hover:text-zinc-300" onClick={() => setShowLog((v) => !v)}>
+              <button className="text-faint hover:text-text" onClick={() => setShowLog((v) => !v)}>
                 <ScrollText className="size-3.5" />
               </button>
             )}
@@ -115,7 +115,7 @@ function LogView({ lines }: { lines: string[] }) {
     ref.current?.scrollTo(0, ref.current.scrollHeight);
   }, [lines]);
   return (
-    <pre ref={ref} className="run-output mt-3 max-h-64 overflow-y-auto rounded-md bg-black/40 p-2 text-zinc-400">
+    <pre ref={ref} className="run-output mt-3 max-h-64 overflow-y-auto rounded-md bg-black/40 p-2 text-muted">
       {lines.join("\n")}
     </pre>
   );
@@ -176,25 +176,25 @@ function EnvCard({ env, noteCount }: { env: Environment; noteCount: number }) {
   };
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/40">
+    <div className="rounded-xl border border-line bg-chrome/40">
       <div className="flex items-center gap-3 p-4">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-zinc-800 text-zinc-300">
+        <div className="flex size-9 items-center justify-center rounded-lg bg-raise text-text">
           <EnvIcon kind={env.kind} className="size-4.5" />
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="font-medium text-zinc-100">{env.name}</span>
-            {env.isDefault && <span className="rounded bg-violet-500/20 px-1.5 text-[10px] font-medium text-violet-200 uppercase">padrão</span>}
-            <span className="flex items-center gap-1 text-xs text-zinc-400">
+            <span className="font-medium text-text">{env.name}</span>
+            {env.isDefault && <span className="rounded bg-accent/20 px-1.5 text-[10px] font-medium text-link uppercase">padrão</span>}
+            <span className="flex items-center gap-1 text-xs text-muted">
               <StatusDot status={env.status} /> {STATUS_LABEL[env.status] ?? env.status}
             </span>
             {env.keepOn && (
-              <span className="rounded bg-zinc-800 px-1.5 text-[10px] text-zinc-400" title="Ligado por aqui: não desliga sozinho">
+              <span className="rounded bg-raise px-1.5 text-[10px] text-muted" title="Ligado por aqui: não desliga sozinho">
                 fixado
               </span>
             )}
           </div>
-          <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-zinc-500">
+          <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-faint">
             <span>
               {kindLabel(env)} · {env.kind === "vbox" ? `${env.vboxName ?? "?"}${env.vboxOs ? ` (${env.vboxOs})` : ""}` : env.image}
             </span>
@@ -210,7 +210,7 @@ function EnvCard({ env, noteCount }: { env: Environment; noteCount: number }) {
             )}
             {env.network && (
               <span>
-                rede <b className="font-medium text-zinc-400">{env.network}</b>
+                rede <b className="font-medium text-muted">{env.network}</b>
                 {env.ip && ` · ${env.ip}`}
                 {env.subnet && ` (${env.subnet})`}
               </span>
@@ -218,15 +218,15 @@ function EnvCard({ env, noteCount }: { env: Environment; noteCount: number }) {
             {env.netAdmin && <span>NET_ADMIN</span>}
             {env.kind === "vm" && env.desktop && <span>XFCE</span>}
             {env.kind === "vm" && env.sshPort ? <span>ssh lab@127.0.0.1 -p {env.sshPort}</span> : null}
-            <button className="hover:text-violet-300" onClick={() => navigate("/")}>
+            <button className="hover:text-link" onClick={() => navigate("/")}>
               {noteCount} {noteCount === 1 ? "nota" : "notas"}
             </button>
           </div>
-          <div className="mt-0.5 flex items-center gap-1 text-xs text-zinc-600" title="Diretório do seu computador montado em /workspace">
+          <div className="mt-0.5 flex items-center gap-1 text-xs text-faint" title="Diretório do seu computador montado em /workspace">
             <HardDrive className="size-3" /> /workspace ← {env.workspacePath}
           </div>
-          {env.notice && <div className="mt-1 text-xs text-amber-300">{env.notice}</div>}
-          {(env.error || error) && <div className="mt-1 text-xs text-red-400">{env.error || error}</div>}
+          {env.notice && <div className="mt-1 text-xs text-orange">{env.notice}</div>}
+          {(env.error || error) && <div className="mt-1 text-xs text-red">{env.error || error}</div>}
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -291,18 +291,18 @@ function EnvCard({ env, noteCount }: { env: Environment; noteCount: number }) {
       </div>
       {access && <AccessDialog env={env} onClose={() => setAccess(false)} />}
       {logs !== null && (
-        <div className="border-t border-zinc-800 px-4 pb-4">
-          {logs.length ? <LogView lines={logs} /> : <p className="pt-3 text-xs text-zinc-500">Sem log nesta sessão do app.</p>}
+        <div className="border-t border-line px-4 pb-4">
+          {logs.length ? <LogView lines={logs} /> : <p className="pt-3 text-xs text-faint">Sem log nesta sessão do app.</p>}
           {env.kind === "vm" && (
             <button
-              className="mt-2 text-xs text-zinc-500 hover:text-zinc-300"
+              className="mt-2 text-xs text-faint hover:text-text"
               onClick={async () => setConsole(console_ === null ? await envApi.console(env.id) : null)}
             >
               {console_ === null ? "Ver console serial da VM" : "Esconder console"}
             </button>
           )}
           {console_ !== null && <LogView lines={console_.split("\n")} />}
-          {env.dir && <p className="mt-2 text-xs text-zinc-600">Arquivos da VM: {env.dir}</p>}
+          {env.dir && <p className="mt-2 text-xs text-faint">Arquivos da VM: {env.dir}</p>}
         </div>
       )}
     </div>
@@ -335,7 +335,7 @@ function AccessDialog({ env, onClose }: { env: Environment; onClose: () => void 
   return (
     <Modal title={`Acesso SSH a ${env.vboxName ?? env.name}`} onClose={onClose}>
       <div className="flex flex-col gap-3 p-4 text-sm">
-        <p className="text-zinc-400">
+        <p className="text-muted">
           O app entra na VM por SSH com a própria chave. Informe a senha do usuário para instalar a chave de novo (ela não é guardada).
         </p>
         <Field label="Usuário da VM">
@@ -344,11 +344,11 @@ function AccessDialog({ env, onClose }: { env: Environment; onClose: () => void 
         <Field label="Senha">
           <input className={inputClass} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
         </Field>
-        <label className="flex items-center gap-2 text-zinc-300">
-          <input type="checkbox" checked={sudo} onChange={(e) => setSudo(e.target.checked)} className="accent-violet-500" />
+        <label className="flex items-center gap-2 text-text">
+          <input type="checkbox" checked={sudo} onChange={(e) => setSudo(e.target.checked)} className="accent-accent" />
           Liberar sudo sem senha para esse usuário (para montar o cofre e instalar pacotes pelas notas)
         </label>
-        {error && <p className="text-red-400">{error}</p>}
+        {error && <p className="text-red">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Cancelar
@@ -411,7 +411,7 @@ function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: ()
     <button
       onClick={() => set("kind", kind)}
       disabled={disabled}
-      className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm disabled:opacity-40 ${req.kind === kind ? "bg-zinc-800 text-white" : "text-zinc-400 hover:text-zinc-200"}`}
+      className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm disabled:opacity-40 ${req.kind === kind ? "bg-raise text-white" : "text-muted hover:text-text"}`}
     >
       <EnvIcon kind={kind} /> {label}
     </button>
@@ -421,7 +421,7 @@ function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: ()
     !!req.name.trim() && (req.kind === "container" || (!!req.vboxUuid && !!req.sshUser.trim() && !usedBy(req.vboxUuid) && !vm?.windows));
 
   return (
-    <div className="mt-6 rounded-xl border border-violet-500/30 bg-zinc-900/60 p-5">
+    <div className="mt-6 rounded-xl border border-accent/30 bg-chrome/60 p-5">
       <div className="flex items-center gap-1">
         {tab("container", "Container", !system?.docker)}
         {tab("vbox", "VM do VirtualBox", !system?.vbox)}
@@ -450,8 +450,8 @@ function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: ()
               ))}
             </datalist>
           </Field>
-          <label className="flex items-center gap-2 self-end pb-1.5 text-sm text-zinc-300">
-            <input type="checkbox" checked={req.netAdmin} onChange={(e) => set("netAdmin", e.target.checked)} className="accent-violet-500" />
+          <label className="flex items-center gap-2 self-end pb-1.5 text-sm text-text">
+            <input type="checkbox" checked={req.netAdmin} onChange={(e) => set("netAdmin", e.target.checked)} className="accent-accent" />
             Permitir configurar rede (CAP_NET_ADMIN e NET_RAW: iptables, tc, tcpdump)
           </label>
         </div>
@@ -484,27 +484,27 @@ function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: ()
           <Field label="Senha" hint="Só para instalar a chave do app na VM (não é guardada). Vazio: a chave já está lá.">
             <input className={inputClass} type="password" value={req.sshPassword} onChange={(e) => set("sshPassword", e.target.value)} />
           </Field>
-          <label className="col-span-2 flex items-center gap-2 text-sm text-zinc-300">
-            <input type="checkbox" checked={req.sudoNoPass} onChange={(e) => set("sudoNoPass", e.target.checked)} className="accent-violet-500" />
+          <label className="col-span-2 flex items-center gap-2 text-sm text-text">
+            <input type="checkbox" checked={req.sudoNoPass} onChange={(e) => set("sudoNoPass", e.target.checked)} className="accent-accent" />
             Liberar sudo sem senha para esse usuário (o app precisa para montar o cofre e instalar pacotes pelas notas)
           </label>
-          <div className="col-span-2 rounded-md bg-zinc-950/60 p-3 text-xs leading-relaxed text-zinc-400">
+          <div className="col-span-2 rounded-md bg-bg/60 p-3 text-xs leading-relaxed text-muted">
             O app liga a VM sem janela (a tela abre pelo botão <b>Tela</b>, na janela do VirtualBox), encaminha uma porta do seu computador
             para o SSH dela (regra <code>notes-lab-ssh</code> na placa NAT) e compartilha o cofre e o workspace como pastas do VirtualBox,
             montadas em <code>/workspace/notes</code> e <code>/workspace</code>. A VM precisa do servidor SSH (<code>openssh-server</code>) e do
             módulo <code>vboxsf</code> (já vem no kernel Linux recente; se não, instale os Guest Additions).
-            {vm && !vm.nat && <span className="mt-1 block text-amber-300">A primeira placa de rede desta VM não é NAT: o app vai usar o IP informado pelos Guest Additions.</span>}
-            {vm?.windows && <span className="mt-1 block text-amber-300">VMs Windows ainda não são suportadas para rodar notas.</span>}
+            {vm && !vm.nat && <span className="mt-1 block text-orange">A primeira placa de rede desta VM não é NAT: o app vai usar o IP informado pelos Guest Additions.</span>}
+            {vm?.windows && <span className="mt-1 block text-orange">VMs Windows ainda não são suportadas para rodar notas.</span>}
           </div>
         </div>
       )}
 
       {req.kind === "container" && req.image === DEFAULT_REQ.image && system && !system.polyglot && (
-        <p className="mt-3 text-xs text-amber-300/80">
+        <p className="mt-3 text-xs text-orange/80">
           A imagem padrão ainda não existe: ela será construída ao criar o ambiente (alguns minutos, ~3 GB, só na primeira vez).
         </p>
       )}
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-3 text-sm text-red">{error}</p>}
 
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>

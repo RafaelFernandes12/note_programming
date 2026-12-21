@@ -71,7 +71,7 @@ export default function Sidebar() {
 
   return (
     <aside className="ob-bg-2 ob-border relative flex shrink-0 flex-col border-r" style={{ width }}>
-      <div onMouseDown={startDrag} className="absolute inset-y-0 -right-0.5 z-10 w-1 cursor-col-resize hover:bg-violet-500/40" />
+      <div onMouseDown={startDrag} className="absolute inset-y-0 -right-0.5 z-10 w-1 cursor-col-resize hover:bg-accent/40" />
       <div className="drag-region flex h-10 shrink-0 items-center gap-0.5 px-2">
         {tab("files", <FolderOpen className="size-4" />, "Arquivos do cofre")}
         {tab("search", <Search className="size-4" />, "Buscar (Ctrl+K)")}
@@ -84,7 +84,7 @@ export default function Sidebar() {
       {view === "search" && (
         <div className="px-2 pb-2">
           <div className="flex items-center gap-2 rounded-md border px-2" style={{ borderColor: "var(--ob-border)", background: "var(--ob-bg)" }}>
-            <Search className="size-3.5 text-zinc-500" />
+            <Search className="size-3.5 text-faint" />
             <input
               ref={searchRef}
               value={query}
@@ -94,10 +94,10 @@ export default function Sidebar() {
                 if (e.key === "Enter" && hits?.[0]) navigate(`/note/${hits[0].id}`);
               }}
               placeholder="Buscar… (#tag filtra)"
-              className="h-7 w-full bg-transparent text-sm outline-none placeholder:text-zinc-600"
+              className="h-7 w-full bg-transparent text-sm outline-none placeholder:text-faint"
             />
             {query && (
-              <button onClick={() => setQuery("")} className="text-zinc-500 hover:text-zinc-200" title="Limpar">
+              <button onClick={() => setQuery("")} className="text-faint hover:text-text" title="Limpar">
                 <X className="size-3.5" />
               </button>
             )}
@@ -108,9 +108,9 @@ export default function Sidebar() {
       <nav className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-4">
         {view === "search" ? (
           !hits ? (
-            <p className="px-2 py-3 text-xs leading-relaxed text-zinc-500">Busca no título, no texto e no código das notas. Use #tag para filtrar por tag.</p>
+            <p className="px-2 py-3 text-xs leading-relaxed text-faint">Busca no título, no texto e no código das notas. Use #tag para filtrar por tag.</p>
           ) : hits.length === 0 ? (
-            <p className="px-2 py-4 text-sm text-zinc-500">Nada encontrado.</p>
+            <p className="px-2 py-4 text-sm text-faint">Nada encontrado.</p>
           ) : (
             hits.map((h) => {
               const env = envById.get(h.envId);
@@ -121,8 +121,8 @@ export default function Sidebar() {
                   onAuxClick={(e) => e.button === 1 && tabs.openNewTab(`/note/${h.id}`)}
                   className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-[var(--ob-hover)]"
                 >
-                  <div className="truncate text-sm text-zinc-200">{h.title}</div>
-                  <div className="flex items-center gap-1 truncate text-[11px] text-zinc-600">
+                  <div className="truncate text-sm text-text">{h.title}</div>
+                  <div className="flex items-center gap-1 truncate text-[11px] text-faint">
                     {h.path}
                     {env && !env.isDefault && (
                       <>
@@ -131,7 +131,7 @@ export default function Sidebar() {
                       </>
                     )}
                   </div>
-                  {h.snippet && <div className="line-clamp-2 text-xs text-zinc-500">{h.snippet}</div>}
+                  {h.snippet && <div className="line-clamp-2 text-xs text-faint">{h.snippet}</div>}
                 </button>
               );
             })
@@ -144,7 +144,7 @@ export default function Sidebar() {
       </nav>
       <div className="ob-border flex h-9 shrink-0 items-center gap-1 border-t px-2 text-xs" style={{ color: "var(--ob-muted)" }}>
         <NavLink to="/" className="flex min-w-0 items-center gap-1.5 rounded px-1.5 py-1 hover:bg-[var(--ob-hover)]" title="Início">
-          <FlaskConical className="size-3.5 text-violet-400" />
+          <FlaskConical className="size-3.5 text-link" />
           <span className="truncate font-medium" style={{ color: "var(--ob-text)" }}>
             Notes Lab
           </span>
@@ -172,7 +172,7 @@ function TagList({ tags, onPick }: { tags: TagCount[]; onPick: (tag: string) => 
     return [...total.keys()].sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" })).map((k) => ({ tag: k, count: total.get(k)! }));
   }, [tags]);
   if (rows.length === 0)
-    return <p className="px-2 py-4 text-xs leading-relaxed text-zinc-500">Nenhuma tag ainda. Escreva #tag no texto ou use o “+ tag” no topo da nota.</p>;
+    return <p className="px-2 py-4 text-xs leading-relaxed text-faint">Nenhuma tag ainda. Escreva #tag no texto ou use o “+ tag” no topo da nota.</p>;
   return (
     <div className="flex flex-col">
       {rows.map((r) => {
@@ -181,12 +181,12 @@ function TagList({ tags, onPick }: { tags: TagCount[]; onPick: (tag: string) => 
           <button
             key={r.tag}
             onClick={() => onPick(r.tag)}
-            className="flex items-center gap-1 rounded-md py-1 pr-2 text-left text-sm text-zinc-300 hover:bg-[var(--ob-hover)]"
+            className="flex items-center gap-1 rounded-md py-1 pr-2 text-left text-sm text-text hover:bg-[var(--ob-hover)]"
             style={{ paddingLeft: 8 + depth * 12 }}
           >
-            <Hash className="size-3 text-violet-400" />
+            <Hash className="size-3 text-link" />
             <span className="min-w-0 flex-1 truncate">{r.tag.split("/").pop()}</span>
-            {r.count > 0 && <span className="text-xs text-zinc-600">{r.count}</span>}
+            {r.count > 0 && <span className="text-xs text-faint">{r.count}</span>}
           </button>
         );
       })}

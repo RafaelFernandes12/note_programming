@@ -19,7 +19,7 @@ export default function DrawingBlock({ content, autoFocus, onChange }: Props) {
       {empty ? (
         <button
           onClick={() => setEditing(true)}
-          className="flex h-32 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-700 text-sm text-zinc-500 hover:border-violet-500/50 hover:text-zinc-300"
+          className="flex h-32 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong text-sm text-faint hover:border-accent/50 hover:text-text"
         >
           <PenTool className="size-5" />
           Clique para desenhar
@@ -30,7 +30,7 @@ export default function DrawingBlock({ content, autoFocus, onChange }: Props) {
       {editing && (
         <Suspense
           fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/90 text-zinc-400">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/90 text-muted">
               <Loader2 className="mr-2 size-5 animate-spin" /> Carregando o Excalidraw…
             </div>
           }
@@ -81,9 +81,9 @@ function Preview({ content, onClick }: { content: string; onClick: () => void })
     <div
       onClick={onClick}
       title="Clique para editar"
-      className="drawing-preview flex cursor-pointer justify-center rounded-lg border border-transparent p-2 hover:border-zinc-800"
+      className="drawing-preview flex cursor-pointer justify-center rounded-lg border border-transparent p-2 hover:border-line"
     >
-      {error ? <span className="text-sm text-red-400">Erro ao renderizar o desenho: {error}</span> : <div ref={ref} />}
+      {error ? <span className="text-sm text-red">Erro ao renderizar o desenho: {error}</span> : <div ref={ref} />}
     </div>
   );
 }

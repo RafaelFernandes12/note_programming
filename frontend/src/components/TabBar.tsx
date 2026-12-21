@@ -44,7 +44,7 @@ export default function TabBar({ leftEdge = true, rightEdge = true, focused = tr
 
   return (
     <div
-      className={`ob-bg-2 drag-region flex h-10 shrink-0 items-end gap-0 px-1 ${overBar ? "bg-violet-500/10" : ""}`}
+      className={`ob-bg-2 drag-region flex h-10 shrink-0 items-end gap-0 px-1 ${overBar ? "bg-accent/10" : ""}`}
       style={{ paddingRight: rightEdge && !rightOpen ? WINDOW_CONTROLS_WIDTH + 4 : undefined }}
       onDoubleClick={(e) => e.target === e.currentTarget && toggleMax()}
       onDragOver={(e) => {
@@ -112,7 +112,7 @@ export default function TabBar({ leftEdge = true, rightEdge = true, focused = tr
               <span className="min-w-0 flex-1 truncate">{d.title}</span>
               <button
                 onClick={(e) => (e.stopPropagation(), t.close(tab.key))}
-                className={`rounded p-0.5 text-zinc-500 hover:bg-[var(--ob-active)] hover:text-zinc-100 ${active ? "" : "opacity-0 group-hover:opacity-100"}`}
+                className={`rounded p-0.5 text-faint hover:bg-[var(--ob-active)] hover:text-text ${active ? "" : "opacity-0 group-hover:opacity-100"}`}
                 title="Fechar (Ctrl+W)"
               >
                 <X className="size-3" />

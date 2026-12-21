@@ -41,7 +41,7 @@ export default function MediaViewer({ url, media, storeKey }: { url: string; med
 
   if (media === "image") {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-zinc-900 p-3">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-chrome p-3">
         <img src={url} className="max-h-full max-w-full object-contain" />
       </div>
     );
@@ -57,14 +57,14 @@ export default function MediaViewer({ url, media, storeKey }: { url: string; med
           <audio ref={ref} src={url} controls className="w-full max-w-xl" onError={onError} />
         )}
       </div>
-      {error && <p className="px-3 py-2 text-xs text-red-300">{error}</p>}
-      <div className="flex items-center justify-center gap-1 border-t border-zinc-800 bg-zinc-950 py-1 text-xs text-zinc-500">
+      {error && <p className="px-3 py-2 text-xs text-red">{error}</p>}
+      <div className="flex items-center justify-center gap-1 border-t border-line bg-bg py-1 text-xs text-faint">
         velocidade
         {SPEEDS.map((v) => (
           <button
             key={v}
             onClick={() => changeSpeed(v)}
-            className={`rounded px-1.5 py-0.5 ${v === speed ? "bg-violet-500/25 text-violet-200" : "hover:bg-zinc-800 hover:text-zinc-200"}`}
+            className={`rounded px-1.5 py-0.5 ${v === speed ? "bg-accent/25 text-link" : "hover:bg-raise hover:text-text"}`}
           >
             {v}×
           </button>

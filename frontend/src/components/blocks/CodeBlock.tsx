@@ -50,14 +50,14 @@ export default function CodeBlock(p: Props) {
   const out = block.output;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950/70 focus-within:border-zinc-700">
-      <div className="flex items-center gap-2 border-b border-zinc-800/80 bg-zinc-900/60 px-2 py-1">
+    <div className="overflow-hidden rounded-lg border border-line bg-bg/70 focus-within:border-line-strong">
+      <div className="flex items-center gap-2 border-b border-line/80 bg-chrome/60 px-2 py-1">
         {running ? (
-          <button onClick={p.onCancel} className="rounded p-1 text-red-300 hover:bg-red-500/15" title="Cancelar (interrompe o processo)">
+          <button onClick={p.onCancel} className="rounded p-1 text-red hover:bg-red/15" title="Cancelar (interrompe o processo)">
             <Square className="size-3.5 fill-current" />
           </button>
         ) : (
-          <button onClick={() => p.onRun(false)} className="rounded p-1 text-emerald-400 hover:bg-emerald-500/15" title="Rodar (Ctrl+Enter)">
+          <button onClick={() => p.onRun(false)} className="rounded p-1 text-green hover:bg-green/15" title="Rodar (Ctrl+Enter)">
             <Play className="size-3.5 fill-current" />
           </button>
         )}
@@ -65,7 +65,7 @@ export default function CodeBlock(p: Props) {
         <select
           value={block.language}
           onChange={(e) => p.onChange({ language: e.target.value })}
-          className="h-6 rounded border border-transparent !bg-zinc-900 px-1.5 text-xs text-zinc-300 outline-none hover:border-zinc-700"
+          className="h-6 rounded border border-transparent !bg-chrome px-1.5 text-xs text-text outline-none hover:border-line-strong"
         >
           {languages.map((l) => (
             <option key={l.id} value={l.id}>
@@ -75,36 +75,36 @@ export default function CodeBlock(p: Props) {
         </select>
 
         {env && (
-          <span className="flex items-center gap-1 text-xs text-zinc-500" title={`Roda em ${env.name} (o ambiente da nota)`}>
+          <span className="flex items-center gap-1 text-xs text-faint" title={`Roda em ${env.name} (o ambiente da nota)`}>
             <StatusDot status={env.status} className="size-1.5" />
             <EnvIcon kind={env.kind} className="size-3" />
             {env.name}
           </span>
         )}
 
-        <div className="ml-auto flex items-center gap-1 text-xs text-zinc-500">
-          {running && <Loader2 className="size-3.5 animate-spin text-violet-400" />}
+        <div className="ml-auto flex items-center gap-1 text-xs text-faint">
+          {running && <Loader2 className="size-3.5 animate-spin text-link" />}
           {!running && out && (
-            <span className={out.error || out.exitCode !== 0 ? "text-red-400" : "text-zinc-500"}>
+            <span className={out.error || out.exitCode !== 0 ? "text-red" : "text-faint"}>
               {out.error ? "erro" : out.exitCode === 0 ? "ok" : `código ${out.exitCode}`} · {formatMs(out.durationMs)}
             </span>
           )}
           {p.changedFiles > 0 && !running && (
-            <span className="flex items-center gap-1 text-amber-300/80" title="Arquivos do ambiente criados/alterados por este bloco (veja a aba Alterações)">
+            <span className="flex items-center gap-1 text-orange/80" title="Arquivos do ambiente criados/alterados por este bloco (veja a aba Alterações)">
               <FileDiff className="size-3.5" /> {p.changedFiles}
             </span>
           )}
           {lang?.stateful && (
             <button
               onClick={() => p.onRestartKernel()}
-              className="rounded p-1 hover:bg-zinc-800 hover:text-zinc-200"
+              className="rounded p-1 hover:bg-raise hover:text-text"
               title="Reiniciar o kernel Python desta nota (apaga as variáveis)"
             >
               <RotateCcw className="size-3.5" />
             </button>
           )}
           {!running && out && (
-            <button onClick={() => p.onChange({ output: undefined })} className="rounded p-1 hover:bg-zinc-800 hover:text-zinc-200" title="Limpar saída">
+            <button onClick={() => p.onChange({ output: undefined })} className="rounded p-1 hover:bg-raise hover:text-text" title="Limpar saída">
               <Eraser className="size-3.5" />
             </button>
           )}
@@ -122,18 +122,18 @@ export default function CodeBlock(p: Props) {
       />
 
       {((chunks && chunks.length > 0) || out?.error) && (
-        <div className="run-output max-h-[28rem] overflow-y-auto border-t border-zinc-800 bg-black/30 px-3 py-2">
+        <div className="run-output max-h-[28rem] overflow-y-auto border-t border-line bg-black/30 px-3 py-2">
           {chunks?.map((c, i) => (
             <span
               key={i}
-              className={c.stream === "stderr" ? "text-red-300" : c.stream === "info" ? "text-zinc-500 italic" : "text-zinc-200"}
+              className={c.stream === "stderr" ? "text-red" : c.stream === "info" ? "text-faint italic" : "text-text"}
             >
               {renderAnsi(c.text, `${block.id}-${i}`)}
             </span>
           ))}
-          {!running && out?.error && <div className="text-red-400">{out.error}</div>}
+          {!running && out?.error && <div className="text-red">{out.error}</div>}
           {!running && out?.exitCode === 127 && !out.error && (
-            <div className="mt-1 text-amber-300/80 not-italic">
+            <div className="mt-1 text-orange/80 not-italic">
               Dica: instale o interpretador no ambiente (ex.: <code>apt-get install -y …</code> num bloco bash) ou use a imagem
               padrão notes-lab/polyglot.
             </div>

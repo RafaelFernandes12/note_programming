@@ -27,8 +27,8 @@ export default function TerminalPanel() {
   };
 
   return (
-    <div className="flex shrink-0 flex-col border-t border-zinc-800 bg-[#0c0c0e]" style={{ height: terminalOpen ? height : 34 }}>
-      {terminalOpen && <div onMouseDown={startDrag} className="h-1 shrink-0 cursor-row-resize hover:bg-violet-500/40" />}
+    <div className="flex shrink-0 flex-col border-t border-line bg-[#0c0c0e]" style={{ height: terminalOpen ? height : 34 }}>
+      {terminalOpen && <div onMouseDown={startDrag} className="h-1 shrink-0 cursor-row-resize hover:bg-accent/40" />}
       <div className="flex h-8 shrink-0 items-center gap-1 overflow-x-auto px-2">
         {terminals.map((t) => {
           const env = envById.get(t.envId);
@@ -40,31 +40,31 @@ export default function TerminalPanel() {
                 setActiveTerminal(t.key);
                 setTerminalOpen(true);
               }}
-              className={`flex h-6 cursor-pointer items-center gap-1.5 rounded px-2 text-xs ${active ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"}`}
+              className={`flex h-6 cursor-pointer items-center gap-1.5 rounded px-2 text-xs ${active ? "bg-raise text-text" : "text-faint hover:text-text"}`}
             >
               {env && <StatusDot status={env.status} className="size-1.5" />}
               {env && <EnvIcon kind={env.kind} className="size-3" />}
               {t.envId.startsWith(HOST_PREFIX) ? (
                 <>
-                  <Sparkles className="size-3 text-violet-300" /> Claude Code
+                  <Sparkles className="size-3 text-link" /> Claude Code
                 </>
               ) : (
                 (env?.name ?? "ambiente removido")
               )}
-              {t.cwd && <span className="max-w-40 truncate text-zinc-600">:{t.cwd.replace(/^\/workspace\/notes/, "~notas")}</span>}
+              {t.cwd && <span className="max-w-40 truncate text-faint">:{t.cwd.replace(/^\/workspace\/notes/, "~notas")}</span>}
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   closeTerminal(t.key);
                 }}
-                className="ml-1 rounded text-zinc-600 hover:text-red-400"
+                className="ml-1 rounded text-faint hover:text-red"
               >
                 <X className="size-3" />
               </button>
             </div>
           );
         })}
-        <button onClick={() => setTerminalOpen(!terminalOpen)} className="ml-auto rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200">
+        <button onClick={() => setTerminalOpen(!terminalOpen)} className="ml-auto rounded p-1 text-faint hover:bg-raise hover:text-text">
           {terminalOpen ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
         </button>
       </div>

@@ -307,11 +307,11 @@ export function SplitArea({ children }: { children: ReactNode }) {
       <StatusBar />
       {zone && (
         <div
-          className={`pointer-events-none absolute top-10 bottom-0 z-40 flex w-1/2 items-center justify-center border-2 border-violet-500/60 bg-violet-500/15 ${
+          className={`pointer-events-none absolute top-10 bottom-0 z-40 flex w-1/2 items-center justify-center border-2 border-accent/60 bg-accent/15 ${
             zone === "left" ? "left-0" : "right-0"
           }`}
         >
-          <span className="rounded-md bg-zinc-900/90 px-3 py-1.5 text-xs text-zinc-200 shadow">
+          <span className="rounded-md bg-chrome/90 px-3 py-1.5 text-xs text-text shadow">
             {split ? (split.side === zone ? "Abrir neste grupo" : "Passar o grupo para cá") : zone === "left" ? "Dividir à esquerda" : "Dividir à direita"}
           </span>
         </div>
@@ -377,11 +377,11 @@ function SplitGroup({ rightOpen }: { rightOpen: boolean }) {
     >
       <div
         onMouseDown={startResize}
-        className={`absolute inset-y-0 z-20 w-1 cursor-col-resize hover:bg-violet-500/40 ${side === "left" ? "-right-0.5" : "-left-0.5"}`}
+        className={`absolute inset-y-0 z-20 w-1 cursor-col-resize hover:bg-accent/40 ${side === "left" ? "-right-0.5" : "-left-0.5"}`}
       />
       {/* barra de abas do grupo, igual à principal */}
       <div
-        className={`ob-bg-2 drag-region flex h-10 shrink-0 items-end gap-0 px-1 ${overBar ? "bg-violet-500/10" : ""}`}
+        className={`ob-bg-2 drag-region flex h-10 shrink-0 items-end gap-0 px-1 ${overBar ? "bg-accent/10" : ""}`}
         style={{ paddingRight: side === "right" && !rightOpen ? WINDOW_CONTROLS_WIDTH + 4 : undefined }}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes(TAB_DRAG) || e.dataTransfer.types.includes(VAULT_DRAG)) {
@@ -471,7 +471,7 @@ function SplitGroup({ rightOpen }: { rightOpen: boolean }) {
                 <span className="min-w-0 flex-1 truncate">{titleOf(p)}</span>
                 <button
                   onClick={(e) => (e.stopPropagation(), actions.closeTab(t.key))}
-                  className={`rounded p-0.5 text-zinc-500 hover:bg-[var(--ob-active)] hover:text-zinc-100 ${active ? "" : "opacity-0 group-hover:opacity-100"}`}
+                  className={`rounded p-0.5 text-faint hover:bg-[var(--ob-active)] hover:text-text ${active ? "" : "opacity-0 group-hover:opacity-100"}`}
                   title="Fechar"
                 >
                   <X className="size-3" />
@@ -495,7 +495,7 @@ function SplitGroup({ rightOpen }: { rightOpen: boolean }) {
         {!item ? (
           <NewTab onPick={(p) => actions.go(p)} />
         ) : path === pathname ? (
-          <p className="p-6 text-sm text-zinc-500">Esta nota já está aberta no outro grupo.</p>
+          <p className="p-6 text-sm text-faint">Esta nota já está aberta no outro grupo.</p>
         ) : item.kind === "note" ? (
           notes.length === 0 || notes.some((n) => n.id === item.id) ? (
             <NoteEditor
@@ -507,7 +507,7 @@ function SplitGroup({ rightOpen }: { rightOpen: boolean }) {
               onDeleted={() => actions.closeTab(tab.key)}
             />
           ) : (
-            <p className="p-6 text-sm text-zinc-500">A nota não existe mais.</p>
+            <p className="p-6 text-sm text-faint">A nota não existe mais.</p>
           )
         ) : (
           <FileView key={item.rel} rel={item.rel} />
@@ -537,14 +537,14 @@ function NewTab({ onPick }: { onPick: (path: string) => void }) {
   return (
     <div className="mx-auto flex h-full max-w-md flex-col px-6 pt-16">
       <div className="ob-border flex items-center gap-2 rounded-md border bg-[var(--ob-bg-2)] px-2.5">
-        <Search className="size-4 text-zinc-500" />
+        <Search className="size-4 text-faint" />
         <input
           autoFocus
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && list[0] && onPick(list[0].path)}
           placeholder="Abrir nota ou arquivo…"
-          className="h-9 flex-1 bg-transparent text-sm outline-none placeholder:text-zinc-600"
+          className="h-9 flex-1 bg-transparent text-sm outline-none placeholder:text-faint"
         />
       </div>
       <div className="mt-2 min-h-0 flex-1 overflow-y-auto pb-6">
@@ -552,11 +552,11 @@ function NewTab({ onPick }: { onPick: (path: string) => void }) {
           <button
             key={it.key}
             onClick={() => onPick(it.path)}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-zinc-300 hover:bg-[var(--ob-hover)]"
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-text hover:bg-[var(--ob-hover)]"
           >
-            {it.file ? <File className="size-3.5 shrink-0 text-zinc-500" /> : <FileText className="size-3.5 shrink-0 text-zinc-500" />}
+            {it.file ? <File className="size-3.5 shrink-0 text-faint" /> : <FileText className="size-3.5 shrink-0 text-faint" />}
             <span className="truncate">{it.label}</span>
-            <span className="ml-auto truncate text-xs text-zinc-600">{it.sub}</span>
+            <span className="ml-auto truncate text-xs text-faint">{it.sub}</span>
           </button>
         ))}
       </div>

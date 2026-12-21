@@ -43,16 +43,16 @@ export default function FileViewer({ envId, path, onClose }: { envId: string; pa
       }
     >
       {error ? (
-        <p className="p-4 text-sm text-red-400">{error}</p>
+        <p className="p-4 text-sm text-red">{error}</p>
       ) : !file ? (
-        <p className="flex items-center gap-2 p-4 text-sm text-zinc-500">
+        <p className="flex items-center gap-2 p-4 text-sm text-faint">
           <Loader2 className="size-4 animate-spin" /> Lendo…
         </p>
       ) : file.binary ? (
-        <p className="p-4 text-sm text-zinc-400">Arquivo binário (não dá para mostrar como texto).</p>
+        <p className="p-4 text-sm text-muted">Arquivo binário (não dá para mostrar como texto).</p>
       ) : (
         <div className="text-[13px]">
-          {file.truncated && <p className="border-b border-zinc-800 px-4 py-1.5 text-xs text-amber-300/80">Mostrando só os primeiros 256 KB.</p>}
+          {file.truncated && <p className="border-b border-line px-4 py-1.5 text-xs text-orange/80">Mostrando só os primeiros 256 KB.</p>}
           <CodeMirror value={file.text} theme={oneDark} extensions={extensions} basicSetup={{ highlightActiveLine: false, foldGutter: false }} />
         </div>
       )}

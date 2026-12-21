@@ -83,16 +83,16 @@ function countNotes(f: FolderNode): number {
 function fileIcon(path: string, cls: string) {
   const m = mediaKind(path);
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
-  if (m === "image") return <FileImage className={`${cls} text-sky-400/80`} />;
-  if (m === "video") return <FileVideo className={`${cls} text-violet-400/80`} />;
-  if (m === "audio") return <FileAudio className={`${cls} text-violet-400/80`} />;
-  if (m === "pdf") return <FileText className={`${cls} text-rose-400/80`} />;
-  if (/^(csv|tsv|xlsx?|ods)$/.test(ext)) return <FileSpreadsheet className={`${cls} text-emerald-400/80`} />;
-  if (/^(zip|tar|gz|tgz|xz|bz2|7z|rar|zst)$/.test(ext)) return <FileArchive className={`${cls} text-amber-400/80`} />;
-  if (/^(epub|mobi|azw3?|djvu|docx?|odt|rtf|txt|md)$/.test(ext)) return <FileType2 className={`${cls} text-zinc-400`} />;
+  if (m === "image") return <FileImage className={`${cls} text-cyan/80`} />;
+  if (m === "video") return <FileVideo className={`${cls} text-link/80`} />;
+  if (m === "audio") return <FileAudio className={`${cls} text-link/80`} />;
+  if (m === "pdf") return <FileText className={`${cls} text-red/80`} />;
+  if (/^(csv|tsv|xlsx?|ods)$/.test(ext)) return <FileSpreadsheet className={`${cls} text-green/80`} />;
+  if (/^(zip|tar|gz|tgz|xz|bz2|7z|rar|zst)$/.test(ext)) return <FileArchive className={`${cls} text-orange/80`} />;
+  if (/^(epub|mobi|azw3?|djvu|docx?|odt|rtf|txt|md)$/.test(ext)) return <FileType2 className={`${cls} text-muted`} />;
   if (/^(py|js|ts|tsx|jsx|go|java|c|h|cpp|rs|sh|sql|ya?ml|json|toml|rb|php|lua|html|css|excalidraw)$/.test(ext))
-    return <FileCode2 className={`${cls} text-yellow-300/70`} />;
-  return <FileIcon className={`${cls} text-zinc-500`} />;
+    return <FileCode2 className={`${cls} text-yellow/70`} />;
+  return <FileIcon className={`${cls} text-faint`} />;
 }
 
 type Menu = { x: number; y: number; items: MenuItem[] };
@@ -376,8 +376,8 @@ export default function NotesTree() {
   };
 
   const rowCls = "group flex h-[26px] w-full cursor-pointer items-center gap-1 rounded-[5px] pr-1 text-left text-[13.5px] hover:bg-[var(--ob-hover)]";
-  const ring = "outline-none focus-visible:ring-1 focus-visible:ring-violet-400/70";
-  const iconBtn = "rounded p-0.5 text-zinc-500 opacity-0 group-hover:opacity-100 hover:bg-zinc-700 hover:text-zinc-100";
+  const ring = "outline-none focus-visible:ring-1 focus-visible:ring-accent/70";
+  const iconBtn = "rounded p-0.5 text-faint opacity-0 group-hover:opacity-100 hover:bg-line-strong hover:text-text";
 
   const renderFolder = (node: FolderNode, depth: number) => (
     <>
@@ -393,7 +393,7 @@ export default function NotesTree() {
               data-open={open}
               data-path={f.path}
               tabIndex={-1}
-              className={`${rowCls} ${ring} text-zinc-300 ${dropTarget === key ? "bg-violet-500/20 ring-1 ring-violet-500/50" : ""}`}
+              className={`${rowCls} ${ring} text-text ${dropTarget === key ? "bg-accent/20 ring-1 ring-accent/50" : ""}`}
               style={{ paddingLeft: 6 + depth * 12 }}
               onClick={() => toggle(f.path)}
               onContextMenu={(e) => {
@@ -404,7 +404,7 @@ export default function NotesTree() {
               {...dragProps({ kind: "path", path: f.path })}
               {...dropProps(key, f.path)}
             >
-              <ChevronRight className={`size-3.5 shrink-0 text-zinc-600 transition-transform ${open ? "rotate-90" : ""}`} />
+              <ChevronRight className={`size-3.5 shrink-0 text-faint transition-transform ${open ? "rotate-90" : ""}`} />
               <span className="min-w-0 flex-1 truncate">{f.name}</span>
               <button className={iconBtn} title="Nova nota nesta pasta" onClick={(e) => (e.stopPropagation(), newNote(f.path))}>
                 <FilePlus2 className="size-3.5" />
@@ -467,14 +467,14 @@ export default function NotesTree() {
                 ],
               });
             }}
-            className={`${rowCls} ${ring} ${active ? "bg-[var(--ob-active)] text-zinc-100" : "text-zinc-300"}`}
+            className={`${rowCls} ${ring} ${active ? "bg-[var(--ob-active)] text-text" : "text-text"}`}
             style={{ paddingLeft: 6 + depth * 12 + 14 }}
             title={`${NOTES_ROOT}/${n.path}${env ? ` · roda em ${env.name}` : ""}`}
           >
             <span className="min-w-0 flex-1 truncate">{n.title}</span>
             {showEnv && (
               <span
-                className={`relative flex shrink-0 items-center ${n.envMissing ? "text-amber-400/80" : "text-zinc-500"}`}
+                className={`relative flex shrink-0 items-center ${n.envMissing ? "text-orange/80" : "text-faint"}`}
                 title={n.envMissing ? `O ambiente "${n.envName}" não existe; a nota roda no main` : `Roda em ${env?.name} (${env ? kindLabel(env) : ""})`}
               >
                 {n.envMissing ? <TriangleAlert className="size-3.5" /> : env && <EnvIcon kind={env.kind} className="size-3.5" />}
@@ -533,13 +533,13 @@ export default function NotesTree() {
                 ],
               });
             }}
-            className={`${rowCls} ${ring} ${active ? "bg-[var(--ob-active)] text-zinc-100" : "text-zinc-400"}`}
+            className={`${rowCls} ${ring} ${active ? "bg-[var(--ob-active)] text-text" : "text-muted"}`}
             style={{ paddingLeft: 6 + depth * 12 + 14 }}
             title={`${NOTES_ROOT}/${p}`}
           >
             <span className="min-w-0 flex-1 truncate">{baseName(p).replace(/\.[^.]+$/, "") || baseName(p)}</span>
             {!!syncStatus?.config.remote && notSynced.has(p) && (
-              <span className="flex shrink-0 items-center text-zinc-600" title={`Fica só neste computador (maior que ${syncStatus.config.maxFileMB} MB)`}>
+              <span className="flex shrink-0 items-center text-faint" title={`Fica só neste computador (maior que ${syncStatus.config.maxFileMB} MB)`}>
                 <CloudOff className="size-3" />
               </span>
             )}
@@ -558,7 +558,7 @@ export default function NotesTree() {
   return (
     <div
       ref={root}
-      className={`flex min-h-full flex-col rounded-md pb-8 ${dropTarget === "root" ? "bg-violet-500/10" : ""}`}
+      className={`flex min-h-full flex-col rounded-md pb-8 ${dropTarget === "root" ? "bg-accent/10" : ""}`}
       onKeyDown={onTreeKey}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -578,11 +578,11 @@ export default function NotesTree() {
         </button>
       </div>
       {error && (
-        <p className="mx-1 mb-1 rounded bg-red-500/10 px-2 py-1 text-xs text-red-300" onClick={() => setError("")}>
+        <p className="mx-1 mb-1 rounded bg-red/10 px-2 py-1 text-xs text-red" onClick={() => setError("")}>
           {error}
         </p>
       )}
-      {empty ? <p className="px-2 py-1 text-xs text-zinc-600">O cofre está vazio. Crie uma nota ou uma pasta.</p> : renderFolder(tree, 0)}
+      {empty ? <p className="px-2 py-1 text-xs text-faint">O cofre está vazio. Crie uma nota ou uma pasta.</p> : renderFolder(tree, 0)}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
       {moving && (
         <FolderPicker
@@ -628,12 +628,12 @@ export function FolderPicker({
               key={f}
               disabled={here}
               onClick={() => onPick(f)}
-              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-zinc-300 hover:bg-zinc-800 disabled:opacity-40"
+              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-text hover:bg-raise disabled:opacity-40"
               style={{ paddingLeft: 8 + (f ? f.split("/").length * 12 : 0) }}
             >
-              <FolderIcon className="size-3.5 text-zinc-500" />
+              <FolderIcon className="size-3.5 text-faint" />
               {f ? baseName(f) : "(raiz do cofre)"}
-              {here && <span className="text-xs text-zinc-600">atual</span>}
+              {here && <span className="text-xs text-faint">atual</span>}
             </button>
           );
         })}
@@ -666,20 +666,20 @@ export function EnvPicker({
               key={e.id}
               disabled={here}
               onClick={() => onPick(e.id)}
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-text hover:bg-raise disabled:opacity-50"
             >
               <EnvIcon kind={e.kind} className="size-3.5" />
               <span className="flex-1">{e.name}</span>
-              <span className="text-xs text-zinc-600">{kindLabel(e)}</span>
+              <span className="text-xs text-faint">{kindLabel(e)}</span>
               <StatusDot status={e.status} className="size-1.5" />
-              {here && <span className="text-xs text-zinc-500">atual</span>}
+              {here && <span className="text-xs text-faint">atual</span>}
             </button>
           );
         })}
       </div>
-      <p className="flex items-center gap-2 border-t border-zinc-800 px-4 py-2 text-xs text-zinc-500">
+      <p className="flex items-center gap-2 border-t border-line px-4 py-2 text-xs text-faint">
         <span className="flex-1">O arquivo continua no mesmo lugar do cofre; o código passa a rodar no ambiente escolhido.</span>
-        <button className="text-violet-300 hover:underline" onClick={() => (onClose(), navigate("/envs"))}>
+        <button className="text-link hover:underline" onClick={() => (onClose(), navigate("/envs"))}>
           Gerenciar ambientes
         </button>
       </p>

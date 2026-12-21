@@ -70,23 +70,23 @@ export default function PdfViewer({ url, storeKey }: { url: string; storeKey: st
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b border-zinc-800 px-3 py-1 text-xs text-zinc-400">
+      <div className="flex items-center gap-2 border-b border-line px-3 py-1 text-xs text-muted">
         <span>{doc ? `página ${page} de ${doc.numPages}` : "PDF"}</span>
         <span className="flex-1" />
-        <button className="rounded p-1 hover:bg-zinc-800" onClick={() => setZ(zoom - 0.1)} title="Diminuir">
+        <button className="rounded p-1 hover:bg-raise" onClick={() => setZ(zoom - 0.1)} title="Diminuir">
           <ZoomOut className="size-3.5" />
         </button>
-        <button className="w-10 rounded hover:bg-zinc-800" onClick={() => setZ(1)} title="Largura da tela">
+        <button className="w-10 rounded hover:bg-raise" onClick={() => setZ(1)} title="Largura da tela">
           {Math.round(zoom * 100)}%
         </button>
-        <button className="rounded p-1 hover:bg-zinc-800" onClick={() => setZ(zoom + 0.1)} title="Aumentar">
+        <button className="rounded p-1 hover:bg-raise" onClick={() => setZ(zoom + 0.1)} title="Aumentar">
           <ZoomIn className="size-3.5" />
         </button>
       </div>
-      <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-auto bg-zinc-800/60">
-        {error && <p className="p-4 text-sm text-red-400">Não foi possível abrir o PDF: {error}</p>}
+      <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-auto bg-raise/60">
+        {error && <p className="p-4 text-sm text-red">Não foi possível abrir o PDF: {error}</p>}
         {!doc && !error && (
-          <p className="flex items-center gap-2 p-4 text-sm text-zinc-500">
+          <p className="flex items-center gap-2 p-4 text-sm text-faint">
             <Loader2 className="size-4 animate-spin" /> Abrindo…
           </p>
         )}

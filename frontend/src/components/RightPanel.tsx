@@ -166,22 +166,22 @@ export default function RightPanel({ note, env, changes, onClearChanges, onOpenT
       key={t}
       onClick={() => setSideActive(t)}
       title={label}
-      className={`relative my-1.5 flex shrink-0 items-center gap-1 rounded-md px-2 text-xs ${active === t ? "bg-[var(--ob-active)] text-zinc-100" : "text-zinc-500 hover:bg-[var(--ob-hover)] hover:text-zinc-300"}`}
+      className={`relative my-1.5 flex shrink-0 items-center gap-1 rounded-md px-2 text-xs ${active === t ? "bg-[var(--ob-active)] text-text" : "text-faint hover:bg-[var(--ob-hover)] hover:text-text"}`}
     >
       {icon}
-      {count !== undefined && count > 0 && <span className="text-[10px] text-zinc-500">{count}</span>}
+      {count !== undefined && count > 0 && <span className="text-[10px] text-faint">{count}</span>}
     </button>
   );
 
   return (
     <aside className="ob-bg-2 ob-border relative flex shrink-0 flex-col border-l" style={{ width }}>
-      <div onMouseDown={startDrag} className="absolute inset-y-0 -left-0.5 z-10 w-1 cursor-col-resize hover:bg-violet-500/40" />
+      <div onMouseDown={startDrag} className="absolute inset-y-0 -left-0.5 z-10 w-1 cursor-col-resize hover:bg-accent/40" />
       <div className="ob-border drag-region flex h-10 shrink-0 items-stretch overflow-x-auto border-b px-1" style={{ paddingRight: WINDOW_CONTROLS_WIDTH + 4 }}>
         {toolTab("files", <FolderTree className="size-3.5" />, "Arquivos")}
         {toolTab("changes", <FileDiff className="size-3.5" />, "Alterações", changes.length)}
         {toolTab("links", <Link2 className="size-3.5" />, "Links", backlinks.length + outgoing.length)}
         {toolTab("claude", <Sparkles className="size-3.5" />, "Claude")}
-        {sideItems.length > 0 && <div className="my-2 w-px shrink-0 bg-zinc-800" />}
+        {sideItems.length > 0 && <div className="my-2 w-px shrink-0 bg-raise" />}
         {sideItems.map((it) => {
           const key = sideKey(it);
           return (
@@ -189,14 +189,14 @@ export default function RightPanel({ note, env, changes, onClearChanges, onOpenT
               key={key}
               onClick={() => setSideActive(key)}
               onAuxClick={(e) => e.button === 1 && closeSide(key)}
-              className={`no-drag group my-1.5 flex max-w-44 shrink-0 cursor-pointer items-center gap-1.5 rounded-md pr-1 pl-2 text-xs ${active === key ? "bg-[var(--ob-active)] text-zinc-100" : "text-zinc-500 hover:bg-[var(--ob-hover)] hover:text-zinc-300"}`}
+              className={`no-drag group my-1.5 flex max-w-44 shrink-0 cursor-pointer items-center gap-1.5 rounded-md pr-1 pl-2 text-xs ${active === key ? "bg-[var(--ob-active)] text-text" : "text-faint hover:bg-[var(--ob-hover)] hover:text-text"}`}
               title={titleOf(it)}
             >
               <ItemIcon item={it} />
               <span className="truncate">{titleOf(it)}</span>
               <button
                 onClick={(e) => (e.stopPropagation(), closeSide(key))}
-                className="rounded p-0.5 text-zinc-600 opacity-0 group-hover:opacity-100 hover:bg-zinc-800 hover:text-zinc-200"
+                className="rounded p-0.5 text-faint opacity-0 group-hover:opacity-100 hover:bg-raise hover:text-text"
                 title="Fechar"
               >
                 <X className="size-3" />
@@ -204,18 +204,18 @@ export default function RightPanel({ note, env, changes, onClearChanges, onOpenT
             </div>
           );
         })}
-        <button onClick={openMenu} className="ml-auto shrink-0 px-2 text-zinc-500 hover:text-zinc-200" title="Abrir do outro lado: nota, YouTube, PDF, vídeo, tela de VM">
+        <button onClick={openMenu} className="ml-auto shrink-0 px-2 text-faint hover:text-text" title="Abrir do outro lado: nota, YouTube, PDF, vídeo, tela de VM">
           <Plus className="size-4" />
         </button>
       </div>
       {error && (
-        <p className="bg-red-500/10 px-3 py-1.5 text-xs text-red-300" onClick={() => setError("")}>
+        <p className="bg-red/10 px-3 py-1.5 text-xs text-red" onClick={() => setError("")}>
           {error}
         </p>
       )}
 
       {active === "files" &&
-        (env ? <EnvFileTree note={note} env={env} changes={changes} onOpenFile={openFile} /> : <p className="p-4 text-xs text-zinc-500">Ambiente não encontrado.</p>)}
+        (env ? <EnvFileTree note={note} env={env} changes={changes} onOpenFile={openFile} /> : <p className="p-4 text-xs text-faint">Ambiente não encontrado.</p>)}
       {active === "claude" && <ClaudePanel note={{ path: note.path, title: note.title, envId: note.envId }} />}
       {active === "changes" && <ChangesView changes={changes} blocks={note.blocks} onOpenFile={openFile} onClear={onClearChanges} />}
       {active === "links" && (
@@ -235,7 +235,7 @@ export default function RightPanel({ note, env, changes, onClearChanges, onOpenT
               return (
                 <Item key={t} onClick={() => onOpenTitle(t)} onBeside={() => onOpenTitle(t, "beside")} dim={!exists}>
                   {t}
-                  {!exists && <span className="ml-1 text-[10px] text-zinc-600">(criar)</span>}
+                  {!exists && <span className="ml-1 text-[10px] text-faint">(criar)</span>}
                 </Item>
               );
             })}
@@ -265,10 +265,10 @@ function SideContent({ item, mainNoteId, replace }: { item: SideItem; mainNoteId
   useEffect(() => {
     if (item.kind === "file") labApi.fileUrl(item.envId, item.path).then(setUrl);
   }, [item]);
-  const loading = <p className="p-4 text-xs text-zinc-500">Carregando…</p>;
+  const loading = <p className="p-4 text-xs text-faint">Carregando…</p>;
   switch (item.kind) {
     case "note":
-      if (item.id === mainNoteId) return <p className="p-4 text-sm text-zinc-500">Esta nota já está aberta à esquerda.</p>;
+      if (item.id === mainNoteId) return <p className="p-4 text-sm text-faint">Esta nota já está aberta à esquerda.</p>;
       return (
         <div className="min-h-0 flex-1">
           <NoteEditor key={item.id} id={item.id} compact onOpenNote={(id) => replace({ kind: "note", id })} />
@@ -310,9 +310,9 @@ function itemTitle(it: SideItem, notes: NoteSummary[], envById: Map<string, Envi
 function ItemIcon({ item }: { item: SideItem }) {
   const c = "size-3.5 shrink-0";
   if (item.kind === "note") return <FileText className={c} />;
-  if (item.kind === "youtube") return <SquarePlay className={`${c} text-red-400`} />;
+  if (item.kind === "youtube") return <SquarePlay className={`${c} text-red`} />;
   if (item.kind === "screen") return <Monitor className={c} />;
-  if (item.media === "pdf") return <FileText className={`${c} text-rose-300`} />;
+  if (item.media === "pdf") return <FileText className={`${c} text-red`} />;
   if (item.media === "video") return <Video className={c} />;
   if (item.media === "audio") return <Music className={c} />;
   return <Image className={c} />;
@@ -328,8 +328,8 @@ function NotePicker({ exclude, onClose, onPick }: { exclude: string; onClose: ()
   return (
     <Modal title="Abrir nota ao lado" onClose={onClose}>
       <div className="p-3">
-        <div className="flex items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900 px-2">
-          <Search className="size-3.5 text-zinc-500" />
+        <div className="flex items-center gap-2 rounded-md border border-line-strong bg-chrome px-2">
+          <Search className="size-3.5 text-faint" />
           <input
             autoFocus
             className={`${inputClass} w-full border-0 bg-transparent px-0`}
@@ -341,14 +341,14 @@ function NotePicker({ exclude, onClose, onPick }: { exclude: string; onClose: ()
         </div>
         <div className="mt-2 max-h-[50vh] overflow-y-auto">
           {list.map((n) => (
-            <button key={n.id} onClick={() => onPick(n.id)} className="block w-full rounded px-2 py-1.5 text-left hover:bg-zinc-800">
-              <div className="truncate text-sm text-zinc-200">{n.title}</div>
-              <div className="truncate text-[11px] text-zinc-600">
+            <button key={n.id} onClick={() => onPick(n.id)} className="block w-full rounded px-2 py-1.5 text-left hover:bg-raise">
+              <div className="truncate text-sm text-text">{n.title}</div>
+              <div className="truncate text-[11px] text-faint">
                 {envById.get(n.envId)?.name} · {n.path}
               </div>
             </button>
           ))}
-          {list.length === 0 && <p className="px-2 py-3 text-sm text-zinc-500">Nenhuma nota.</p>}
+          {list.length === 0 && <p className="px-2 py-3 text-sm text-faint">Nenhuma nota.</p>}
         </div>
       </div>
     </Modal>
@@ -358,10 +358,10 @@ function NotePicker({ exclude, onClose, onPick }: { exclude: string; onClose: ()
 function Section({ icon, title, count, children }: { icon: React.ReactNode; title: string; count: number; children: React.ReactNode }) {
   return (
     <section className="mb-5">
-      <h3 className="mb-1 flex items-center gap-1.5 text-xs font-medium tracking-wide text-zinc-500 uppercase">
+      <h3 className="mb-1 flex items-center gap-1.5 text-xs font-medium tracking-wide text-faint uppercase">
         {icon}
         <span className="truncate">{title}</span>
-        <span className="ml-auto text-zinc-600">{count}</span>
+        <span className="ml-auto text-faint">{count}</span>
       </h3>
       <div className="flex flex-col">{children}</div>
     </section>
@@ -370,11 +370,11 @@ function Section({ icon, title, count, children }: { icon: React.ReactNode; titl
 
 function Item({ children, onClick, onBeside, dim }: { children: React.ReactNode; onClick: () => void; onBeside: () => void; dim?: boolean }) {
   return (
-    <div className="group flex items-center rounded hover:bg-zinc-800/70">
-      <button onClick={onClick} className={`min-w-0 flex-1 truncate px-1.5 py-1 text-left ${dim ? "text-zinc-500" : "text-violet-300"}`}>
+    <div className="group flex items-center rounded hover:bg-raise/70">
+      <button onClick={onClick} className={`min-w-0 flex-1 truncate px-1.5 py-1 text-left ${dim ? "text-faint" : "text-link"}`}>
         {children}
       </button>
-      <button onClick={onBeside} title="Abrir ao lado" className="hidden rounded p-1 text-zinc-500 group-hover:block hover:text-zinc-200">
+      <button onClick={onBeside} title="Abrir ao lado" className="hidden rounded p-1 text-faint group-hover:block hover:text-text">
         <PanelRight className="size-3.5" />
       </button>
     </div>
@@ -382,7 +382,7 @@ function Item({ children, onClick, onBeside, dim }: { children: React.ReactNode;
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="px-1.5 py-1 text-xs text-zinc-600">{children}</p>;
+  return <p className="px-1.5 py-1 text-xs text-faint">{children}</p>;
 }
 
 /** Painel direito sem nota aberta: só o chat do Claude. */
@@ -401,9 +401,9 @@ export function ClaudeSide() {
   };
   return (
     <aside className="ob-bg-2 ob-border relative flex shrink-0 flex-col border-l" style={{ width }}>
-      <div onMouseDown={startDrag} className="absolute inset-y-0 -left-0.5 z-10 w-1 cursor-col-resize hover:bg-violet-500/40" />
-      <div className="ob-border drag-region flex h-10 shrink-0 items-center gap-1.5 border-b px-3 text-xs text-zinc-300" style={{ paddingRight: WINDOW_CONTROLS_WIDTH + 4 }}>
-        <Sparkles className="size-3.5 text-violet-300" /> Claude
+      <div onMouseDown={startDrag} className="absolute inset-y-0 -left-0.5 z-10 w-1 cursor-col-resize hover:bg-accent/40" />
+      <div className="ob-border drag-region flex h-10 shrink-0 items-center gap-1.5 border-b px-3 text-xs text-text" style={{ paddingRight: WINDOW_CONTROLS_WIDTH + 4 }}>
+        <Sparkles className="size-3.5 text-link" /> Claude
       </div>
       <ClaudePanel />
     </aside>

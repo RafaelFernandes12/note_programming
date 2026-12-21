@@ -94,13 +94,13 @@ export default function ChangesView({ changes, blocks, onOpenFile, onClear }: Pr
                   }
                   return nx;
                 })}
-                className="flex h-6 cursor-pointer items-center gap-1 rounded pr-2 text-[13px] text-zinc-400 hover:bg-zinc-800/70"
+                className="flex h-6 cursor-pointer items-center gap-1 rounded pr-2 text-[13px] text-muted hover:bg-raise/70"
                 style={{ paddingLeft: 4 + depth * 12 }}
               >
-                <ChevronRight className={`size-3 shrink-0 text-zinc-600 transition-transform ${isOpen ? "rotate-90" : ""}`} />
-                <Folder className="size-3.5 shrink-0 text-zinc-500" />
+                <ChevronRight className={`size-3 shrink-0 text-faint transition-transform ${isOpen ? "rotate-90" : ""}`} />
+                <Folder className="size-3.5 shrink-0 text-faint" />
                 <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                <span className="text-[10px] text-zinc-600">{d.count}</span>
+                <span className="text-[10px] text-faint">{d.count}</span>
               </div>
               {isOpen && render(d, depth + 1)}
             </div>
@@ -113,12 +113,12 @@ export default function ChangesView({ changes, blocks, onOpenFile, onClear }: Pr
             key={c.path}
             onClick={() => onOpenFile(c.path)}
             title={`${c.path}\n${blockLabel.get(c.blockId) ?? "bloco removido"} · ${c.count}× · ${new Date(c.at).toLocaleString("pt-BR")}`}
-            className="flex h-6 cursor-pointer items-center gap-1.5 rounded pr-2 text-[13px] text-amber-200/90 hover:bg-zinc-800/70"
+            className="flex h-6 cursor-pointer items-center gap-1.5 rounded pr-2 text-[13px] text-orange/90 hover:bg-raise/70"
             style={{ paddingLeft: 4 + depth * 12 + 16 }}
           >
             <span className="min-w-0 flex-1 truncate">{c.path.split("/").pop()}</span>
-            <span className="shrink-0 text-[10px] text-zinc-600">{blockLabel.get(c.blockId) ?? "—"}</span>
-            <span className="w-8 shrink-0 text-right text-[10px] text-zinc-600">{ago(c.at)}</span>
+            <span className="shrink-0 text-[10px] text-faint">{blockLabel.get(c.blockId) ?? "—"}</span>
+            <span className="w-8 shrink-0 text-right text-[10px] text-faint">{ago(c.at)}</span>
           </div>
         ))}
     </>
@@ -126,8 +126,8 @@ export default function ChangesView({ changes, blocks, onOpenFile, onClear }: Pr
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="space-y-2 border-b border-zinc-800/80 px-3 py-2">
-        <p className="text-xs leading-relaxed text-zinc-500">
+      <div className="space-y-2 border-b border-line/80 px-3 py-2">
+        <p className="text-xs leading-relaxed text-faint">
           Arquivos do ambiente criados ou alterados enquanto os blocos desta nota rodavam (instalações de pacotes, arquivos
           gerados…). Exclusões não aparecem.
         </p>
@@ -137,7 +137,7 @@ export default function ChangesView({ changes, blocks, onOpenFile, onClear }: Pr
             onClick={onClear}
             disabled={changes.length === 0}
             title="Esquecer a lista (não desfaz as alterações)"
-            className="flex items-center gap-1 rounded px-1.5 py-1 text-xs text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-40"
+            className="flex items-center gap-1 rounded px-1.5 py-1 text-xs text-faint hover:bg-raise hover:text-text disabled:opacity-40"
           >
             <Eraser className="size-3.5" /> Limpar
           </button>
@@ -145,10 +145,10 @@ export default function ChangesView({ changes, blocks, onOpenFile, onClear }: Pr
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-1 py-1 font-mono">
         {changes.length === 0 ? (
-          <p className="px-2 py-3 font-sans text-xs text-zinc-600">Nenhuma alteração registrada ainda. Rode um bloco de código.</p>
+          <p className="px-2 py-3 font-sans text-xs text-faint">Nenhuma alteração registrada ainda. Rode um bloco de código.</p>
         ) : (
           <>
-            <div className="px-2 pb-1 font-sans text-xs text-zinc-500">
+            <div className="px-2 pb-1 font-sans text-xs text-faint">
               {visible.length} {visible.length === 1 ? "arquivo" : "arquivos"}
             </div>
             {render(tree, 0)}

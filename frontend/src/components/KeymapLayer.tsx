@@ -194,7 +194,7 @@ export default function KeymapLayer() {
   return (
     <>
       {error && (
-        <div className="fixed right-4 bottom-4 z-50 rounded-lg bg-red-500/20 px-3 py-2 text-sm text-red-200" onClick={() => setError("")}>
+        <div className="fixed right-4 bottom-4 z-50 rounded-lg bg-red/20 px-3 py-2 text-sm text-red" onClick={() => setError("")}>
           {error}
         </div>
       )}
@@ -332,8 +332,8 @@ function QuickSwitcher({
   return (
     <Modal title="Abrir nota" onClose={onClose} top>
       <div className="p-3">
-        <div className="flex items-center gap-2 rounded-md border border-zinc-700 bg-zinc-950 px-2">
-          <Search className="size-4 text-zinc-500" />
+        <div className="flex items-center gap-2 rounded-md border border-line-strong bg-bg px-2">
+          <Search className="size-4 text-faint" />
           <input
             autoFocus
             value={q}
@@ -346,7 +346,7 @@ function QuickSwitcher({
               }
             }}
             placeholder="Título ou caminho… (#tag filtra)"
-            className="h-9 w-full bg-transparent text-sm text-zinc-100 outline-none placeholder:text-zinc-600"
+            className="h-9 w-full bg-transparent text-sm text-text outline-none placeholder:text-faint"
           />
         </div>
         <div className="mt-2 max-h-[55vh] overflow-y-auto">
@@ -356,17 +356,17 @@ function QuickSwitcher({
               ref={i === nav.sel ? itemRef : undefined}
               onMouseEnter={() => nav.setSel(i)}
               onClick={(e) => onOpen(n.id, e.ctrlKey ? "tab" : e.shiftKey ? "beside" : "same")}
-              className={`cursor-pointer rounded px-2 py-1.5 ${i === nav.sel ? "bg-violet-500/20" : ""}`}
+              className={`cursor-pointer rounded px-2 py-1.5 ${i === nav.sel ? "bg-accent/20" : ""}`}
             >
               <div className="flex items-center gap-2">
-                <span className="truncate text-sm text-zinc-100">{n.title}</span>
+                <span className="truncate text-sm text-text">{n.title}</span>
                 {n.tags.slice(0, 4).map((t) => (
                   <span key={t} className="tag-chip text-[10px]">
                     #{t}
                   </span>
                 ))}
               </div>
-              <div className="truncate text-[11px] text-zinc-500">
+              <div className="truncate text-[11px] text-faint">
                 {envById.get(n.envId)?.name} · {n.path}
               </div>
             </div>
@@ -376,15 +376,15 @@ function QuickSwitcher({
               ref={nav.sel === list.length ? itemRef : undefined}
               onMouseEnter={() => nav.setSel(list.length)}
               onClick={() => onCreate(q.trim(), "same")}
-              className={`flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm text-violet-200 ${nav.sel === list.length ? "bg-violet-500/20" : ""}`}
+              className={`flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm text-link ${nav.sel === list.length ? "bg-accent/20" : ""}`}
             >
               <FilePlus2 className="size-4" /> Criar a nota “{q.trim()}”
             </div>
           )}
-          {total === 0 && <p className="px-2 py-3 text-sm text-zinc-500">Nada encontrado.</p>}
+          {total === 0 && <p className="px-2 py-3 text-sm text-faint">Nada encontrado.</p>}
         </div>
       </div>
-      <div className="flex gap-4 border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500">
+      <div className="flex gap-4 border-t border-line px-4 py-2 text-[11px] text-faint">
         <span>
           <CornerDownLeft className="inline size-3" /> abrir
         </span>
@@ -400,7 +400,7 @@ function Keys({ keys }: { keys: string[] }) {
   return (
     <span className="flex shrink-0 gap-1">
       {keys.map((k) => (
-        <kbd key={k} className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 font-sans text-[10px] text-zinc-300">
+        <kbd key={k} className="rounded border border-line-strong bg-raise px-1.5 py-0.5 font-sans text-[10px] text-text">
           {formatCombo(k)}
         </kbd>
       ))}
@@ -431,7 +431,7 @@ function CommandPalette({ keysOf, onClose, onRun }: { keysOf: (c: CommandDef) =>
             if (e.key === "Enter" && list[nav.sel]) onRun(list[nav.sel].id);
           }}
           placeholder="Digite um comando…"
-          className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-950 px-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600"
+          className="h-9 w-full rounded-md border border-line-strong bg-bg px-2 text-sm text-text outline-none placeholder:text-faint"
         />
         <div className="mt-2 max-h-[55vh] overflow-y-auto">
           {list.map((c, i) => (
@@ -439,9 +439,9 @@ function CommandPalette({ keysOf, onClose, onRun }: { keysOf: (c: CommandDef) =>
               key={c.id}
               onMouseEnter={() => nav.setSel(i)}
               onClick={() => onRun(c.id)}
-              className={`flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm ${i === nav.sel ? "bg-violet-500/20 text-zinc-100" : "text-zinc-300"}`}
+              className={`flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm ${i === nav.sel ? "bg-accent/20 text-text" : "text-text"}`}
             >
-              <span className="w-20 shrink-0 text-[11px] text-zinc-500">{c.group}</span>
+              <span className="w-20 shrink-0 text-[11px] text-faint">{c.group}</span>
               <span className="min-w-0 flex-1 truncate">{c.label}</span>
               <Keys keys={keysOf(c)} />
             </div>
@@ -503,7 +503,7 @@ function ShortcutSettings({
       onClose={() => (editing ? setEditing(null) : onClose())}
       footer={
         <>
-          <span className="mr-auto self-center text-xs text-zinc-500">
+          <span className="mr-auto self-center text-xs text-faint">
             Ctrl+1…9 vai para a aba N. Na árvore: ↑↓ navegam, → abre pasta, ← fecha/volta, Enter abre (Ctrl+Enter nova aba).
           </span>
           <Button variant="ghost" onClick={() => reset()}>
@@ -515,25 +515,25 @@ function ShortcutSettings({
       <div className="grid grid-cols-2 gap-x-8 p-4">
         {groups.map((g) => (
           <section key={g} className="mb-4">
-            <h3 className="mb-1 text-xs font-medium tracking-wide text-zinc-500 uppercase">{g}</h3>
+            <h3 className="mb-1 text-xs font-medium tracking-wide text-faint uppercase">{g}</h3>
             {COMMANDS.filter((c) => c.group === g).map((c) => {
               const keys = keysOf(c);
               const conflict = keys.map((k) => owner(k, c.id)).find(Boolean);
               return (
-                <div key={c.id} className="flex items-center gap-2 border-b border-zinc-800/60 py-1.5 text-sm">
-                  <span className="min-w-0 flex-1 truncate text-zinc-300" title={c.label}>
+                <div key={c.id} className="flex items-center gap-2 border-b border-line/60 py-1.5 text-sm">
+                  <span className="min-w-0 flex-1 truncate text-text" title={c.label}>
                     {c.label}
-                    {conflict && <span className="ml-1 text-[10px] text-amber-400">(também em “{conflict.label}”)</span>}
+                    {conflict && <span className="ml-1 text-[10px] text-orange">(também em “{conflict.label}”)</span>}
                   </span>
                   {editing === c.id ? (
-                    <span className="animate-pulse rounded bg-violet-500/20 px-2 py-0.5 text-xs text-violet-200">aperte as teclas… (Esc cancela, ⌫ remove)</span>
+                    <span className="animate-pulse rounded bg-accent/20 px-2 py-0.5 text-xs text-link">aperte as teclas… (Esc cancela, ⌫ remove)</span>
                   ) : (
-                    <button onClick={() => setEditing(c.id)} title="Clique para mudar" className="rounded px-1 hover:bg-zinc-800">
-                      {keys.length ? <Keys keys={keys} /> : <span className="text-xs text-zinc-600">sem atalho</span>}
+                    <button onClick={() => setEditing(c.id)} title="Clique para mudar" className="rounded px-1 hover:bg-raise">
+                      {keys.length ? <Keys keys={keys} /> : <span className="text-xs text-faint">sem atalho</span>}
                     </button>
                   )}
                   {keys.join() !== c.keys.join() && (
-                    <button onClick={() => reset(c.id)} title="Restaurar o padrão" className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200">
+                    <button onClick={() => reset(c.id)} title="Restaurar o padrão" className="rounded p-1 text-faint hover:bg-raise hover:text-text">
                       <RotateCcw className="size-3" />
                     </button>
                   )}

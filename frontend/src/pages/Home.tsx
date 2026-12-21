@@ -17,9 +17,9 @@ export default function Home() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-3xl px-10 py-14">
-        <h1 className="text-3xl font-semibold tracking-tight text-zinc-100">Notes Lab</h1>
-        <p className="mt-2 text-zinc-400">
-          Notas com texto, código executável e desenhos, ligadas por <code className="text-violet-300">[[links]]</code> e
+        <h1 className="text-3xl font-semibold tracking-tight text-text">Notes Lab</h1>
+        <p className="mt-2 text-muted">
+          Notas com texto, código executável e desenhos, ligadas por <code className="text-link">[[links]]</code> e
           rodando em ambientes isolados.
         </p>
 
@@ -31,7 +31,7 @@ export default function Home() {
         </div>
 
         {defaultEnv && (defaultEnv.status === "provisioning" || defaultEnv.error) && (
-          <div className="mt-6 rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 text-sm text-violet-200">
+          <div className="mt-6 rounded-lg border border-accent/30 bg-accent/10 p-3 text-sm text-link">
             {defaultEnv.error
               ? `O ambiente padrão main não pôde ser criado: ${defaultEnv.error}`
               : "Preparando o ambiente padrão main (na primeira vez a imagem com as linguagens é construída; pode levar alguns minutos). Você já pode escrever notas."}
@@ -39,7 +39,7 @@ export default function Home() {
         )}
 
         {system && (!system.docker || !system.vm) && (
-          <div className="mt-6 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+          <div className="mt-6 rounded-lg border border-orange/30 bg-orange/10 p-3 text-sm text-orange">
             {!system.docker && <p>Containers indisponíveis: {system.dockerError}</p>}
             {!system.vm && <p>VMs indisponíveis: {system.vmError}</p>}
           </div>
@@ -47,16 +47,16 @@ export default function Home() {
 
         {recent.length > 0 && (
           <section className="mt-10">
-            <h2 className="mb-2 text-xs font-medium tracking-wider text-zinc-500 uppercase">Recentes</h2>
+            <h2 className="mb-2 text-xs font-medium tracking-wider text-faint uppercase">Recentes</h2>
             <div className="grid grid-cols-2 gap-2">
               {recent.map((n) => (
                 <button
                   key={n.id}
                   onClick={() => navigate(`/note/${n.id}`)}
-                  className="truncate rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2.5 text-left text-sm text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900"
+                  className="truncate rounded-lg border border-line bg-chrome/50 px-3 py-2.5 text-left text-sm text-text hover:border-line-strong hover:bg-chrome"
                 >
                   {n.title}
-                  <span className="block truncate text-[11px] text-zinc-600">
+                  <span className="block truncate text-[11px] text-faint">
                     {envById.get(n.envId)?.name} · {n.path}
                   </span>
                 </button>
@@ -65,7 +65,7 @@ export default function Home() {
           </section>
         )}
 
-        <section className="mt-12 grid grid-cols-2 gap-x-8 gap-y-6 text-sm text-zinc-400">
+        <section className="mt-12 grid grid-cols-2 gap-x-8 gap-y-6 text-sm text-muted">
           <Tip icon={<Code2 className="size-4" />} title="Blocos de código">
             Bash, Python, JS/TS, Java, Go, C/C++, Rust, SQL, YAML do Kubernetes e outros. <kbd>Ctrl Enter</kbd> roda,{" "}
             <kbd>Shift Enter</kbd> roda e vai para o próximo. Python mantém estado entre blocos, como no Jupyter.
@@ -102,11 +102,11 @@ export default function Home() {
 function Tip({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="mb-1 flex items-center gap-2 font-medium text-zinc-200">
-        <span className="text-violet-400">{icon}</span>
+      <div className="mb-1 flex items-center gap-2 font-medium text-text">
+        <span className="text-link">{icon}</span>
         {title}
       </div>
-      <p className="leading-relaxed [&_code]:text-violet-300 [&_kbd]:rounded [&_kbd]:bg-zinc-800 [&_kbd]:px-1 [&_kbd]:text-xs">
+      <p className="leading-relaxed [&_code]:text-link [&_kbd]:rounded [&_kbd]:bg-raise [&_kbd]:px-1 [&_kbd]:text-xs">
         {children}
       </p>
     </div>

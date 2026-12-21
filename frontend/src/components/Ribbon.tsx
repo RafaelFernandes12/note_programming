@@ -13,9 +13,9 @@ export default function Ribbon() {
   const syncIcon = !sync?.config.remote ? (
     <CloudOff className="size-[18px]" />
   ) : sync.running ? (
-    <RefreshCw className="size-[18px] animate-spin text-violet-300" />
+    <RefreshCw className="size-[18px] animate-spin text-link" />
   ) : sync.lastError ? (
-    <CloudAlert className="size-[18px] text-red-400" />
+    <CloudAlert className="size-[18px] text-red" />
   ) : (
     <Cloud className="size-[18px]" />
   );
@@ -43,13 +43,13 @@ export default function Ribbon() {
       {item(<SquareTerminal className="size-[18px]" />, "Terminal", "toggleTerminal")}
       <div className="relative">
         {item(<Server className="size-[18px]" />, `Ambientes (${running} ligado${running === 1 ? "" : "s"})`, "envs", pathname === "/envs")}
-        {running > 0 && <span className="pointer-events-none absolute top-1 right-1 size-1.5 rounded-full bg-emerald-400" />}
+        {running > 0 && <span className="pointer-events-none absolute top-1 right-1 size-1.5 rounded-full bg-green" />}
       </div>
       <div className="flex-1" />
       <div className="relative">
         {item(syncIcon, syncLabel, "sync")}
         {!!sync?.config.remote && !sync.running && !sync.lastError && sync.pending > 0 && (
-          <span className="pointer-events-none absolute top-1 right-1 size-1.5 rounded-full bg-amber-400" />
+          <span className="pointer-events-none absolute top-1 right-1 size-1.5 rounded-full bg-orange" />
         )}
       </div>
       {item(<Home className="size-[18px]" />, "Início", "home", pathname === "/")}

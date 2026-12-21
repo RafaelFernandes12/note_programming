@@ -44,7 +44,7 @@ export function FileView({ rel }: { rel: string }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-zinc-800 px-4 py-1.5 text-xs text-zinc-500">
+      <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-1.5 text-xs text-faint">
         <FolderOpen className="size-3.5" />
         <code className="min-w-0 flex-1 truncate">{full}</code>
         <Button size="sm" variant="ghost" onClick={() => navigator.clipboard?.writeText(`![[${rel}]]`)} title="Para colar numa nota">
@@ -61,7 +61,7 @@ export function FileView({ rel }: { rel: string }) {
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {error ? (
-          <p className="p-6 text-sm text-red-400">{error}</p>
+          <p className="p-6 text-sm text-red">{error}</p>
         ) : media ? (
           url && (
             <Suspense fallback={null}>
@@ -69,14 +69,14 @@ export function FileView({ rel }: { rel: string }) {
             </Suspense>
           )
         ) : !file ? (
-          <p className="flex items-center gap-2 p-6 text-sm text-zinc-500">
+          <p className="flex items-center gap-2 p-6 text-sm text-faint">
             <Loader2 className="size-4 animate-spin" /> Lendo…
           </p>
         ) : file.binary ? (
-          <p className="p-6 text-sm text-zinc-400">Arquivo binário (não dá para mostrar como texto).</p>
+          <p className="p-6 text-sm text-muted">Arquivo binário (não dá para mostrar como texto).</p>
         ) : (
           <div className="text-[13px]">
-            {file.truncated && <p className="border-b border-zinc-800 px-4 py-1.5 text-xs text-amber-300/80">Mostrando só os primeiros 256 KB.</p>}
+            {file.truncated && <p className="border-b border-line px-4 py-1.5 text-xs text-orange/80">Mostrando só os primeiros 256 KB.</p>}
             <CodeMirror value={file.text} theme={oneDark} extensions={extensions} basicSetup={{ highlightActiveLine: false, foldGutter: false }} />
           </div>
         )}

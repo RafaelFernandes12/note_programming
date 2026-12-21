@@ -723,7 +723,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
   }, [setFormatBar]);
 
   // ------------------------------------------------------------ render
-  if (loadError) return <div className="p-10 text-red-400">Não foi possível abrir a nota: {loadError}</div>;
+  if (loadError) return <div className="p-10 text-red">Não foi possível abrir a nota: {loadError}</div>;
   if (!note) return null;
   const env = envById.get(note.envId);
   const folder = folderOf(note.path);
@@ -753,7 +753,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
         title={note.title}
         right={
           <>
-            {saveError && <span className="mr-2 max-w-60 truncate text-xs text-red-400" title={saveError}>{saveError}</span>}
+            {saveError && <span className="mr-2 max-w-60 truncate text-xs text-red" title={saveError}>{saveError}</span>}
             <button className="ob-icon p-1.5" onClick={runAll} disabled={runningAll} title="Rodar tudo (Ctrl+Shift+Enter)">
               <ListVideo className="size-4" />
             </button>
@@ -799,7 +799,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
                 setTimeout(() => (e.target as HTMLInputElement).blur());
               }
             }}
-            className={`ob-inline-title w-full bg-transparent font-bold tracking-tight outline-none placeholder:text-zinc-700 ${compact ? "text-2xl" : "text-[2.1rem]"}`}
+            className={`ob-inline-title w-full bg-transparent font-bold tracking-tight outline-none placeholder:text-faint ${compact ? "text-2xl" : "text-[2.1rem]"}`}
             placeholder="Título"
           />
 
@@ -831,7 +831,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
                       />
                     )}
                     {note.envMissing && (
-                      <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300" title="Clique no ambiente ao lado para trocar">
+                      <span className="rounded bg-orange/15 px-1.5 py-0.5 text-orange" title="Clique no ambiente ao lado para trocar">
                         {note.envName} não existe — rodando no main
                       </span>
                     )}
@@ -841,7 +841,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
                   <span className="ob-prop-key">
                     <FolderOpen className="size-3.5" /> arquivo
                   </span>
-                  <code className="min-w-0 flex-1 truncate text-[11.5px] text-zinc-500" title="Caminho dentro do ambiente">
+                  <code className="min-w-0 flex-1 truncate text-[11.5px] text-faint" title="Caminho dentro do ambiente">
                     {note.fullPath}
                   </code>
                 </div>
@@ -850,7 +850,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
           </div>
 
           {external && (
-            <div className="mt-3 flex items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+            <div className="mt-3 flex items-center gap-3 rounded-lg border border-orange/30 bg-orange/10 px-3 py-2 text-sm text-orange">
               {external === "deleted" ? (
                 <span>O arquivo desta nota foi apagado ou movido fora do app.</span>
               ) : (
@@ -930,7 +930,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
 }
 
 function BlockTools(p: { first: boolean; last: boolean; onUp: () => void; onDown: () => void; onDelete: () => void }) {
-  const cls = "rounded p-0.5 text-zinc-600 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-30";
+  const cls = "rounded p-0.5 text-faint hover:bg-raise hover:text-text disabled:opacity-30";
   return (
     <div className="absolute top-1 -left-8 flex flex-col opacity-0 transition-opacity group-hover:opacity-100">
       <button className={cls} onClick={p.onUp} disabled={p.first} title="Mover para cima">
@@ -939,7 +939,7 @@ function BlockTools(p: { first: boolean; last: boolean; onUp: () => void; onDown
       <button className={cls} onClick={p.onDown} disabled={p.last} title="Mover para baixo">
         <ArrowDown className="size-3.5" />
       </button>
-      <button className={`${cls} hover:text-red-400`} onClick={p.onDelete} title="Excluir bloco">
+      <button className={`${cls} hover:text-red`} onClick={p.onDelete} title="Excluir bloco">
         <Trash2 className="size-3.5" />
       </button>
     </div>

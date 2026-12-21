@@ -58,7 +58,7 @@ export default function TagEditor({
       ))}
       {adding ? (
         <span className="relative">
-          <Hash className="absolute top-1/2 left-1.5 size-3 -translate-y-1/2 text-violet-400" />
+          <Hash className="absolute top-1/2 left-1.5 size-3 -translate-y-1/2 text-link" />
           <input
             ref={input}
             value={draft}
@@ -80,7 +80,7 @@ export default function TagEditor({
               setAdding(false);
             }}
             placeholder="tag"
-            className="h-6 w-32 rounded-full border border-violet-500/40 bg-zinc-900 pr-2 pl-5 text-xs text-zinc-100 outline-none"
+            className="h-6 w-32 rounded-full border border-accent/40 bg-chrome pr-2 pl-5 text-xs text-text outline-none"
           />
           <datalist id="tag-suggestions">
             {suggestions.slice(0, 30).map((t) => (
@@ -91,7 +91,7 @@ export default function TagEditor({
       ) : (
         <button
           onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-zinc-700 px-2 py-0.5 text-xs text-zinc-500 hover:border-zinc-500 hover:text-zinc-300"
+          className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-line-strong px-2 py-0.5 text-xs text-faint hover:border-edge hover:text-text"
           title="Adicionar tag (Ctrl+Shift+3)"
         >
           <Plus className="size-3" /> tag

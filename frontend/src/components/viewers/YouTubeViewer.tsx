@@ -23,10 +23,10 @@ export default function YouTubeViewer({ videoId, start }: { videoId: string; sta
           allowFullScreen
         />
       )}
-      <div className="flex items-center gap-2 border-t border-zinc-800 bg-zinc-950 px-3 py-1 text-xs text-zinc-500">
+      <div className="flex items-center gap-2 border-t border-line bg-bg px-3 py-1 text-xs text-faint">
         <code className="truncate">{watch}</code>
         <span className="flex-1" />
-        <button onClick={() => BrowserOpenURL(watch)} className="flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-zinc-800 hover:text-zinc-200">
+        <button onClick={() => BrowserOpenURL(watch)} className="flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-raise hover:text-text">
           <ExternalLink className="size-3" /> abrir no navegador
         </button>
       </div>

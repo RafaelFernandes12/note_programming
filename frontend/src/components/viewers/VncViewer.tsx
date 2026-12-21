@@ -65,7 +65,7 @@ export default function VncViewer({ envId }: { envId: string }) {
     };
   }, [envId, running, attempt]);
 
-  if (!env) return <p className="p-4 text-sm text-zinc-500">VM não encontrada.</p>;
+  if (!env) return <p className="p-4 text-sm text-faint">VM não encontrada.</p>;
 
   const paste = async () => {
     const text = await promptDialog("Digitar texto na VM", "", "o texto é digitado como se fosse pelo teclado");
@@ -79,14 +79,14 @@ export default function VncViewer({ envId }: { envId: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-black">
-      <div className="flex flex-wrap items-center gap-1 border-b border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-zinc-400">
+      <div className="flex flex-wrap items-center gap-1 border-b border-line bg-bg px-2 py-1 text-xs text-muted">
         <span className="flex items-center gap-1.5 px-1">
           {state === "connected" ? (
-            <span className="size-1.5 rounded-full bg-emerald-400" />
+            <span className="size-1.5 rounded-full bg-green" />
           ) : state === "connecting" && running ? (
             <Loader2 className="size-3 animate-spin" />
           ) : (
-            <span className="size-1.5 rounded-full bg-zinc-500" />
+            <span className="size-1.5 rounded-full bg-edge" />
           )}
           {env.name} · {state === "connected" ? "conectado" : running ? "conectando…" : "VM desligada"}
         </span>
@@ -97,7 +97,7 @@ export default function VncViewer({ envId }: { envId: string }) {
           </Button>
         )}
         <button
-          className={`rounded px-1.5 py-0.5 ${fit ? "bg-violet-500/20 text-violet-200" : "hover:bg-zinc-800 hover:text-zinc-200"}`}
+          className={`rounded px-1.5 py-0.5 ${fit ? "bg-accent/20 text-link" : "hover:bg-raise hover:text-text"}`}
           title="Ajustar a resolução da VM ao tamanho do painel"
           onClick={() => {
             const v = !fit;
@@ -108,26 +108,26 @@ export default function VncViewer({ envId }: { envId: string }) {
         >
           ajustar resolução
         </button>
-        <button className="rounded p-1 hover:bg-zinc-800 hover:text-zinc-200" title="Digitar um texto na VM" onClick={paste} disabled={state !== "connected"}>
+        <button className="rounded p-1 hover:bg-raise hover:text-text" title="Digitar um texto na VM" onClick={paste} disabled={state !== "connected"}>
           <Clipboard className="size-3.5" />
         </button>
-        <button className="rounded p-1 hover:bg-zinc-800 hover:text-zinc-200" title="Enviar Ctrl+Alt+Del" onClick={() => rfbRef.current?.sendCtrlAltDel()} disabled={state !== "connected"}>
+        <button className="rounded p-1 hover:bg-raise hover:text-text" title="Enviar Ctrl+Alt+Del" onClick={() => rfbRef.current?.sendCtrlAltDel()} disabled={state !== "connected"}>
           <Keyboard className="size-3.5" />
         </button>
-        <button className="rounded p-1 hover:bg-zinc-800 hover:text-zinc-200" title="Reconectar" onClick={() => setAttempt((a) => a + 1)}>
+        <button className="rounded p-1 hover:bg-raise hover:text-text" title="Reconectar" onClick={() => setAttempt((a) => a + 1)}>
           <RefreshCw className="size-3.5" />
         </button>
-        <button className="rounded p-1 hover:bg-zinc-800 hover:text-zinc-200" title="Tela cheia" onClick={() => host.current?.parentElement?.requestFullscreen()}>
+        <button className="rounded p-1 hover:bg-raise hover:text-text" title="Tela cheia" onClick={() => host.current?.parentElement?.requestFullscreen()}>
           <Maximize className="size-3.5" />
         </button>
       </div>
-      {env.notice && <p className="bg-amber-500/10 px-3 py-1.5 text-xs text-amber-300">{env.notice}</p>}
-      {error && <p className="bg-red-500/10 px-3 py-1.5 text-xs text-red-300">{error}</p>}
+      {env.notice && <p className="bg-orange/10 px-3 py-1.5 text-xs text-orange">{env.notice}</p>}
+      {error && <p className="bg-red/10 px-3 py-1.5 text-xs text-red">{error}</p>}
       {env.status === "provisioning" && (
-        <p className="bg-violet-500/10 px-3 py-1.5 text-xs text-violet-200">Preparando a VM (instalação em andamento; o log está na tela de ambientes)…</p>
+        <p className="bg-accent/10 px-3 py-1.5 text-xs text-link">Preparando a VM (instalação em andamento; o log está na tela de ambientes)…</p>
       )}
       {!running ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-zinc-500">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-faint">
           A VM está desligada.
           <Button onClick={() => envApi.start(env.id)} disabled={env.status !== "stopped"}>
             <Play className="size-3.5" /> Ligar
@@ -137,7 +137,7 @@ export default function VncViewer({ envId }: { envId: string }) {
         <div ref={host} className="vnc-screen min-h-0 flex-1" />
       )}
       {running && state === "connected" && !env.desktop && (
-        <p className="border-t border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-500">
+        <p className="border-t border-line bg-bg px-3 py-1.5 text-xs text-faint">
           Sem interface gráfica: isto é o console de texto (login <code>lab</code>/<code>lab</code>). Instale o XFCE para usar apps como o Wireshark.
         </p>
       )}

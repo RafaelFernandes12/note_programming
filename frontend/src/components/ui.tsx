@@ -16,12 +16,12 @@ export const STATUS_LABEL: Record<EnvStatus, string> = {
 export function StatusDot({ status, className = "" }: { status: EnvStatus; className?: string }) {
   const color =
     status === "running"
-      ? "bg-emerald-400"
+      ? "bg-green"
       : status === "stopped"
-        ? "bg-zinc-500"
+        ? "bg-edge"
         : status === "error"
-          ? "bg-red-400"
-          : "bg-amber-400 animate-pulse";
+          ? "bg-red"
+          : "bg-orange animate-pulse";
   return <span className={`inline-block size-2 shrink-0 rounded-full ${color} ${className}`} title={STATUS_LABEL[status]} />;
 }
 
@@ -39,10 +39,10 @@ export function EnvChip({ env, onClick, title }: { env: Environment; onClick?: (
     <button
       onClick={onClick}
       title={title ?? `${kindLabel(env)} · ${env.kind === "vbox" ? env.vboxName : env.image}`}
-      className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-800/70 py-0.5 pr-2 pl-2 text-xs text-zinc-300 hover:border-zinc-500 hover:text-white"
+      className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-raise/70 py-0.5 pr-2 pl-2 text-xs text-text hover:border-edge hover:text-white"
     >
       <StatusDot status={env.status} />
-      <EnvIcon kind={env.kind} className="size-3 text-zinc-400" />
+      <EnvIcon kind={env.kind} className="size-3 text-muted" />
       {env.name}
     </button>
   );
@@ -76,17 +76,17 @@ export function Modal({
       onMouseDown={onClose}
     >
       <div
-        className={`flex max-h-full w-full flex-col rounded-lg border border-zinc-700 bg-[var(--ob-bg-2)] shadow-2xl ${wide ? "max-w-5xl" : top ? "max-w-2xl" : "max-w-md"}`}
+        className={`flex max-h-full w-full flex-col rounded-lg border border-line-strong bg-[var(--ob-bg-2)] shadow-2xl ${wide ? "max-w-5xl" : top ? "max-w-2xl" : "max-w-md"}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex min-w-0 items-center gap-2 border-b border-zinc-800 px-4 py-2.5">
-          <div className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-200">{title}</div>
-          <button onClick={onClose} className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200">
+        <div className="flex min-w-0 items-center gap-2 border-b border-line px-4 py-2.5">
+          <div className="min-w-0 flex-1 truncate text-sm font-medium text-text">{title}</div>
+          <button onClick={onClose} className="rounded p-1 text-faint hover:bg-raise hover:text-text">
             <X className="size-4" />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-auto">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-zinc-800 px-4 py-2.5">{footer}</div>}
+        {footer && <div className="flex justify-end gap-2 border-t border-line px-4 py-2.5">{footer}</div>}
       </div>
     </div>
   );
@@ -116,11 +116,11 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
       <div
         ref={ref}
         style={{ left: pos.x, top: pos.y }}
-        className="fixed z-50 min-w-48 rounded-lg border border-zinc-700 bg-zinc-900 p-1 text-sm shadow-xl"
+        className="fixed z-50 min-w-48 rounded-lg border border-line-strong bg-chrome p-1 text-sm shadow-xl"
       >
         {items.map((it, i) =>
           it === "sep" ? (
-            <div key={i} className="my-1 h-px bg-zinc-800" />
+            <div key={i} className="my-1 h-px bg-raise" />
           ) : (
             <button
               key={i}
@@ -129,11 +129,11 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
                 onClose();
                 it.onClick();
               }}
-              className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left disabled:opacity-40 ${it.danger ? "text-red-300 hover:bg-red-500/15" : "text-zinc-300 hover:bg-zinc-800"}`}
+              className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left disabled:opacity-40 ${it.danger ? "text-red hover:bg-red/15" : "text-text hover:bg-raise"}`}
             >
-              <span className="flex size-4 items-center justify-center text-zinc-500">{it.icon}</span>
+              <span className="flex size-4 items-center justify-center text-faint">{it.icon}</span>
               <span className="flex-1">{it.label}</span>
-              {it.hint && <kbd className="ml-6 font-sans text-[11px] text-zinc-500">{it.hint}</kbd>}
+              {it.hint && <kbd className="ml-6 font-sans text-[11px] text-faint">{it.hint}</kbd>}
             </button>
           ),
         )}
@@ -150,10 +150,10 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function Button({ variant = "subtle", size = "md", className = "", children, ...rest }: BtnProps) {
   const v = {
-    primary: "bg-violet-600 text-white hover:bg-violet-500 disabled:bg-violet-900 disabled:text-violet-300",
-    subtle: "bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-zinc-700 disabled:opacity-50",
-    ghost: "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 disabled:opacity-40",
-    danger: "text-red-300 hover:bg-red-500/15 border border-red-500/30 disabled:opacity-50",
+    primary: "bg-fill text-white hover:bg-accent disabled:bg-accent-soft disabled:text-link",
+    subtle: "bg-raise text-text hover:bg-line-strong border border-line-strong disabled:opacity-50",
+    ghost: "text-muted hover:text-text hover:bg-raise disabled:opacity-40",
+    danger: "text-red hover:bg-red/15 border border-red/30 disabled:opacity-50",
   }[variant];
   const s = size === "sm" ? "h-7 px-2 text-xs gap-1" : "h-8 px-3 text-sm gap-1.5";
   return (
@@ -169,12 +169,12 @@ export function Button({ variant = "subtle", size = "md", className = "", childr
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1 text-sm">
-      <span className="text-zinc-400">{label}</span>
+      <span className="text-muted">{label}</span>
       {children}
-      {hint && <span className="text-xs text-zinc-500">{hint}</span>}
+      {hint && <span className="text-xs text-faint">{hint}</span>}
     </label>
   );
 }
 
 export const inputClass =
-  "h-8 rounded-md border border-zinc-700 bg-zinc-900 px-2 text-sm text-zinc-100 outline-none focus:border-violet-500 placeholder:text-zinc-600";
+  "h-8 rounded-md border border-line-strong bg-chrome px-2 text-sm text-text outline-none focus:border-accent placeholder:text-faint";

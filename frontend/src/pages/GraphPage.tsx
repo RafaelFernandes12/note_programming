@@ -141,10 +141,10 @@ export default function GraphPage() {
     <div className="relative h-full">
       <div className="pointer-events-none absolute top-4 left-6 z-10">
         <h1 className="text-lg font-semibold">Grafo</h1>
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-faint">
           {nodes.filter((n) => !n.ghost).length} notas · {links.length} links · tracejado = nota ainda não criada
         </p>
-        <div className="mt-2 flex flex-wrap gap-3 text-xs text-zinc-400">
+        <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted">
           {envs.map((e) => (
             <span key={e.id} className="flex items-center gap-1">
               <span className="size-2 rounded-full" style={{ background: envColor.get(e.id) }} /> {e.name}
@@ -153,7 +153,7 @@ export default function GraphPage() {
         </div>
       </div>
       {nodes.length === 0 && graph && (
-        <div className="absolute inset-0 flex items-center justify-center text-sm text-zinc-500">
+        <div className="absolute inset-0 flex items-center justify-center text-sm text-faint">
           Crie notas e ligue-as com [[links]] para ver o grafo.
         </div>
       )}

@@ -10,10 +10,10 @@ export default function ScreenPage() {
   const navigate = useNavigate();
   return (
     <div className="flex h-full flex-col">
-      <button onClick={() => navigate(-1)} className="flex items-center gap-1 border-b border-zinc-800 px-3 py-1.5 text-left text-xs text-zinc-500 hover:text-zinc-200">
+      <button onClick={() => navigate(-1)} className="flex items-center gap-1 border-b border-line px-3 py-1.5 text-left text-xs text-faint hover:text-text">
         <ArrowLeft className="size-3.5" /> voltar
       </button>
-      <Suspense fallback={<p className="p-4 text-sm text-zinc-500">Carregando…</p>}>
+      <Suspense fallback={<p className="p-4 text-sm text-faint">Carregando…</p>}>
         <VncViewer envId={envId} />
       </Suspense>
     </div>
