@@ -1,7 +1,11 @@
 import {
   ArrowDown,
   ArrowUp,
-  ChevronRight,
+  Box,
+  ChevronDown,
+  FileWarning,
+  TriangleAlert,
+  Undo2,
   Code2,
   Copy,
   FolderInput,
@@ -29,7 +33,7 @@ import MarkdownBlock from "./blocks/MarkdownBlock";
 import { confirmDialog } from "./dialog";
 import FileViewer from "./FileViewer";
 import { EnvPicker, FolderPicker } from "./NotesTree";
-import { Button, ContextMenu, EnvChip, kindLabel, type MenuItem } from "./ui";
+import { ContextMenu, EnvChip, kindLabel, Notice, StatusDot, STATUS_LABEL, type MenuItem } from "./ui";
 import { formatCombo, keysFor, runCommand, type BlockAction } from "../lib/commands";
 import { useActivePane, useSetActiveNote } from "../lib/activeNote";
 import FormatToolbar from "./FormatToolbar";
@@ -50,6 +54,41 @@ export interface AsideContext {
   changes: Change[];
   clearChanges: () => void;
   openLink: (title: string, mode?: "same" | "tab" | "beside") => void;
+  /** Estado do salvamento, para a barra de status. */
+  saveState: SaveState;
+}
+
+export type SaveState = "saved" | "dirty" | "saving" | "error";
+
+// Edições que não foram salvas (erro ao gravar), por nota. Ficam aqui, fora do
+// componente, para sobreviver a trocar de nota: o app tenta de novo sozinho e,
+// se a nota for aberta de novo antes disso, ela abre com o texto não salvo.
+const pendingSaves = new Map<string, { title: string; tags: string[]; blocks: Block[] }>();
+const mountedNotes = new Set<string>();
+let pendingTimer = 0;
+function retryPendingSaves() {
+  if (pendingTimer) return;
+  pendingTimer = window.setInterval(async () => {
+    for (const [id, n] of pendingSaves) {
+      if (mountedNotes.has(id)) continue; // a nota aberta cuida das próprias tentativas
+      try {
+        await notesApi.save(id, n.title, n.tags, n.blocks);
+        pendingSaves.delete(id);
+      } catch {
+        // tenta de novo na próxima volta
+      }
+    }
+    if (pendingSaves.size === 0) {
+      clearInterval(pendingTimer);
+      pendingTimer = 0;
+    }
+  }, 10000);
+}
+
+/** Texto da nota em markdown simples (para "Copiar o texto" quando não deu para salvar). */
+function noteAsText(n: { title: string; blocks: Block[] }) {
+  const parts = n.blocks.map((b) => (b.type === "code" ? "```" + (b.language ?? "") + "\n" + b.content + "\n```" : b.content));
+  return `# ${n.title}\n\n${parts.filter((x) => x.trim()).join("\n\n")}\n`;
 }
 
 interface Props {
@@ -101,21 +140,55 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
   noteRef.current = note;
   const editingTitle = useRef(false);
 
+  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [titleError, setTitleError] = useState("");
+  const retryDelay = useRef(3000);
+
+  // Só marca como salvo depois que o arquivo foi gravado. Se der erro, a nota
+  // continua "suja": o texto fica na tela e o app tenta de novo sozinho.
   const flush = useCallback(async () => {
     const n = noteRef.current;
-    if (!n || !dirty.current) return;
+    if (!n || !dirty.current) return true;
     dirty.current = false;
+    setSaveState("saving");
+    const snapshot = { title: n.title, tags: n.tags, blocks: n.blocks };
     try {
-      await notesApi.save(n.id, n.title, n.tags, n.blocks);
+      await notesApi.save(n.id, snapshot.title, snapshot.tags, snapshot.blocks);
+      pendingSaves.delete(n.id);
+      retryDelay.current = 3000;
       setSaveError("");
+      setSaveState(dirty.current ? "dirty" : "saved");
+      return true;
     } catch (e) {
+      dirty.current = true;
+      const cur = noteRef.current;
+      pendingSaves.set(n.id, cur?.id === n.id ? { title: cur.title, tags: cur.tags, blocks: cur.blocks } : snapshot);
+      retryPendingSaves();
       setSaveError(errorMessage(e));
+      setSaveState("error");
+      return false;
     }
   }, []);
 
+  // depois de um erro, tenta de novo sozinho (3 s, 6 s, 12 s… até 30 s)
+  useEffect(() => {
+    if (saveState !== "error") return;
+    const t = setTimeout(() => {
+      retryDelay.current = Math.min(30000, retryDelay.current * 2);
+      flush();
+    }, retryDelay.current);
+    return () => clearTimeout(t);
+  }, [saveState, saveError, flush]);
+
   const load = useCallback(
     (keepFocus = false) =>
-      notesApi.get(id).then((n) => {
+      notesApi.get(id).then((loaded) => {
+        const pending = pendingSaves.get(id);
+        const n = pending ? { ...loaded, title: pending.title, tags: pending.tags, blocks: pending.blocks } : loaded;
+        if (pending) {
+          dirty.current = true;
+          setSaveState("dirty");
+        }
         setNote(n);
         setTitleDraft(n.title);
         setExternal("");
@@ -133,11 +206,15 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
     setRuns({});
     setLive({});
     setChanges([]);
-    load().catch((e) => !cancelled && setLoadError(errorMessage(e)));
+    mountedNotes.add(id);
+    load()
+      .then(() => dirty.current && !cancelled && flush())
+      .catch((e) => !cancelled && setLoadError(errorMessage(e)));
     notesApi.changes(id).then((c) => !cancelled && setChanges(c), () => {});
     return () => {
       cancelled = true;
-      flush(); // salva antes de trocar de nota
+      mountedNotes.delete(id);
+      flush(); // salva antes de trocar de nota (se falhar, fica em pendingSaves e o app tenta de novo)
     };
   }, [id, flush, load]);
 
@@ -182,6 +259,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
 
   const update = useCallback((fn: (n: Note) => Note) => {
     dirty.current = true;
+    setSaveState((s) => (s === "error" ? s : "dirty"));
     setNote((n) => (n ? fn(n) : n));
   }, []);
 
@@ -200,15 +278,22 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
       return;
     }
     // salva na hora (renomeia o arquivo): se o nome já existir, volta ao anterior
+    // e o texto continua para ser salvo com o título antigo
+    const wasDirty = dirty.current;
     try {
       dirty.current = false;
       const saved = await notesApi.save(note.id, t, note.tags, note.blocks);
       setNote((n) => (n ? { ...n, title: saved.title, path: saved.path, fullPath: saved.fullPath } : n));
       setTitleDraft(saved.title);
-      setSaveError("");
+      setTitleError("");
+      pendingSaves.delete(note.id);
+      if (!dirty.current) setSaveState("saved");
     } catch (e) {
-      setSaveError(errorMessage(e));
+      const msg = errorMessage(e);
+      setTitleError(/exist/i.test(msg) ? `Já existe uma nota chamada "${t}" nesta pasta. O título voltou para "${note.title}".` : msg);
       setTitleDraft(note.title);
+      dirty.current = dirty.current || wasDirty;
+      if (dirty.current) flush();
     }
   };
 
@@ -247,11 +332,38 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
     }
   };
 
-  const removeBlock = (blockId: string) =>
-    update((n) => {
-      const blocks = n.blocks.filter((b) => b.id !== blockId);
-      return { ...n, blocks: blocks.length ? blocks : [{ id: newBlockId(), type: "markdown", content: "" }] };
+  // excluir bloco: some na hora, com "Desfazer" por alguns segundos (volta ao mesmo lugar, com a saída)
+  const [deleted, setDeleted] = useState<{ block: Block; index: number; placeholder: string | null } | null>(null);
+  useEffect(() => {
+    if (!deleted) return;
+    const t = setTimeout(() => setDeleted(null), 8000);
+    return () => clearTimeout(t);
+  }, [deleted]);
+  const removeBlock = (blockId: string) => {
+    const n = noteRef.current;
+    const index = n?.blocks.findIndex((b) => b.id === blockId) ?? -1;
+    if (!n || index < 0) return;
+    const block = n.blocks[index];
+    const placeholder = n.blocks.length === 1 ? newBlockId() : null;
+    setDeleted({ block, index, placeholder });
+    update((cur) => {
+      const blocks = cur.blocks.filter((b) => b.id !== blockId);
+      return { ...cur, blocks: blocks.length ? blocks : [{ id: placeholder!, type: "markdown", content: "" }] };
     });
+  };
+  const undoRemove = () => {
+    if (!deleted) return;
+    const { block, index, placeholder } = deleted;
+    setDeleted(null);
+    update((cur) => {
+      // o bloco vazio criado no lugar do último bloco sai, se ninguém escreveu nele
+      let blocks = cur.blocks.filter((b) => !(b.id === placeholder && !b.content));
+      if (blocks.some((b) => b.id === block.id)) return cur;
+      blocks = [...blocks];
+      blocks.splice(Math.min(index, blocks.length), 0, block);
+      return { ...cur, blocks };
+    });
+  };
 
   const moveBlock = (blockId: string, delta: number) =>
     update((n) => {
@@ -458,6 +570,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
     const { ok } = await confirmDialog({ title: `Excluir a nota "${note.title}"?`, confirmLabel: "Excluir", danger: true });
     if (!ok) return;
     dirty.current = false;
+    pendingSaves.delete(note.id);
     await notesApi.remove(note.id);
     if (onDeleted) onDeleted();
     else if (!compact) navigate("/");
@@ -706,8 +819,9 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
       changes,
       clearChanges: () => notesApi.clearChanges(note.id),
       openLink: (t, m) => openLinkRef.current(t, m),
+      saveState,
     });
-  }, [compact, isActive, note, noteEnv, changes, setActive]);
+  }, [compact, isActive, note, noteEnv, changes, setActive, saveState]);
   useEffect(() => {
     if (!isActive) publishing.current = false; // o outro grupo publica a nota dele
   }, [isActive]);
@@ -745,7 +859,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
   ];
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="relative flex h-full min-h-0 flex-col">
       <ViewHeader
         nav={!compact}
         navOverride={nav}
@@ -753,11 +867,13 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
         title={note.title}
         right={
           <>
-            {saveError && <span className="mr-2 max-w-60 truncate text-xs text-red" title={saveError}>{saveError}</span>}
-            <button className="ob-icon p-1.5" onClick={runAll} disabled={runningAll} title="Rodar tudo (Ctrl+Shift+Enter)">
+            <button className="ob-icon disabled:opacity-40" onClick={runAll} disabled={runningAll} title="Rodar tudo (Ctrl+Shift+Enter)" aria-label="Rodar tudo">
               <ListVideo className="size-4" />
             </button>
-            <button className="ob-icon p-1.5" onClick={(e) => setMore({ x: e.clientX - 200, y: e.clientY + 12 })} title="Mais opções">
+            <button className="ob-icon" onClick={() => openTerminal(note.envId, folderOf(note.fullPath))} title="Terminal na pasta da nota" aria-label="Terminal">
+              <SquareTerminal className="size-4" />
+            </button>
+            <button className="ob-icon" onClick={(e) => setMore({ x: e.clientX - 200, y: e.clientY + 12 })} title="Mais opções" aria-label="Mais opções">
               <MoreHorizontal className="size-4" />
             </button>
           </>
@@ -766,7 +882,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
       <div
         ref={bodyRef}
         data-note-body={compact ? "side" : (myPane ?? "main")}
-        className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${dropping ? "note-drop-active" : ""}`}
+        className={`relative min-h-0 min-w-0 flex-1 overflow-y-auto ${dropping ? "note-drop-active" : ""}`}
         onContextMenu={onContextMenu}
         onMouseDown={(e) => {
           // clique no espaço vazio: sai da edição (sem isso o navegador põe o
@@ -779,13 +895,13 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
         {...dropHandlers}
       >
         {!compact && formatBar && (
-          <div className="sticky top-0 z-20 bg-[var(--ob-bg)]/95 pt-2 pb-1 backdrop-blur-sm">
-            <div className="mx-auto max-w-[780px] px-10">
+          <div className="sticky top-0 z-20 bg-bg/95 pt-1.5 pb-1 backdrop-blur-sm">
+            <div className="mx-auto max-w-[764px] px-8">
               <FormatToolbar bodyRef={bodyRef} />
             </div>
           </div>
         )}
-        <div className={compact ? "px-6 pt-4 pb-24 pl-10" : `mx-auto max-w-[780px] px-10 pb-40 ${formatBar ? "pt-5" : "pt-8"}`}>
+        <div className={compact ? "flex flex-col gap-[18px] px-6 pt-4 pb-24 pl-10" : `mx-auto flex max-w-[764px] flex-col gap-[18px] px-8 pb-40 ${formatBar ? "pt-4" : "pt-6"}`}>
           <input
             ref={titleRef}
             value={titleDraft}
@@ -799,20 +915,29 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
                 setTimeout(() => (e.target as HTMLInputElement).blur());
               }
             }}
-            className={`ob-inline-title w-full bg-transparent font-bold tracking-tight outline-none placeholder:text-faint ${compact ? "text-2xl" : "text-[2.1rem]"}`}
+            onInput={() => titleError && setTitleError("")}
+            aria-label="Título da nota"
+            aria-invalid={!!titleError}
+            className={`ob-inline-title w-full bg-transparent font-bold tracking-[-0.015em] outline-none placeholder:text-faint ${compact ? "text-[22px] leading-7" : "text-[26px] leading-8"}`}
             placeholder="Título"
           />
 
+          {titleError && (
+            <Notice tone="red" icon={<TriangleAlert className="size-4" />} title="Não deu para renomear a nota" actions={[{ label: "Escolher outro título", onClick: () => titleRef.current?.focus() }]}>
+              {titleError}
+            </Notice>
+          )}
+
           {/* propriedades (frontmatter), como no Obsidian */}
-          <div className="ob-properties mt-3 mb-2">
-            <button className="ob-prop-head" onClick={() => setPropsOpen((o) => !o)}>
-              <ChevronRight className={`size-3.5 transition-transform ${propsOpen ? "rotate-90" : ""}`} /> Propriedades
+          <div className="ob-properties flex flex-col gap-[3px]">
+            <button className="ob-prop-head" onClick={() => setPropsOpen((o) => !o)} aria-expanded={propsOpen}>
+              <ChevronDown className={`size-3.5 transition-transform ${propsOpen ? "" : "-rotate-90"}`} /> Propriedades
             </button>
             {propsOpen && (
-              <div className="mt-1 flex flex-col">
+              <>
                 <div className="ob-prop">
                   <span className="ob-prop-key">
-                    <Tags className="size-3.5" /> tags
+                    <Tags className="size-4" /> tags
                   </span>
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                     <TagEditor tags={note.tags} inline={inlineTagsOf(note.blocks)} focusSignal={addingTag} onChange={(tags) => update((n) => ({ ...n, tags }))} />
@@ -820,9 +945,9 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
                 </div>
                 <div className="ob-prop">
                   <span className="ob-prop-key">
-                    <Server className="size-3.5" /> env
+                    <Box className="size-4" /> env
                   </span>
-                  <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                     {env && (
                       <EnvChip
                         env={env}
@@ -830,44 +955,74 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
                         title={`Roda em ${env.name} (${kindLabel(env)} · ${env.kind === "vbox" ? env.vboxName : env.image}). Clique para trocar.`}
                       />
                     )}
-                    {note.envMissing && (
-                      <span className="rounded bg-orange/15 px-1.5 py-0.5 text-orange" title="Clique no ambiente ao lado para trocar">
-                        {note.envName} não existe — rodando no main
+                    {env && (
+                      <span className="flex items-center gap-1.5 pl-1 text-[14px] text-muted">
+                        <StatusDot status={env.status} /> {env.status === "running" ? "ligado" : STATUS_LABEL[env.status]}
+                      </span>
+                    )}
+                    {env && (
+                      <span className="truncate pl-1.5 text-[13px] text-faint" title={kindLabel(env)}>
+                        {env.kind === "vbox" ? env.vboxName : env.image}
                       </span>
                     )}
                   </div>
                 </div>
                 <div className="ob-prop">
                   <span className="ob-prop-key">
-                    <FolderOpen className="size-3.5" /> arquivo
+                    <FolderOpen className="size-4" /> arquivo
                   </span>
-                  <code className="min-w-0 flex-1 truncate text-[11.5px] text-faint" title="Caminho dentro do ambiente">
+                  <code className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-faint" title="Caminho dentro do ambiente">
                     {note.fullPath}
                   </code>
                 </div>
-              </div>
+              </>
             )}
           </div>
 
-          {external && (
-            <div className="mt-3 flex items-center gap-3 rounded-lg border border-orange/30 bg-orange/10 px-3 py-2 text-sm text-orange">
-              {external === "deleted" ? (
-                <span>O arquivo desta nota foi apagado ou movido fora do app.</span>
-              ) : (
-                <>
-                  <span className="flex-1">O arquivo foi alterado fora do app enquanto você editava.</span>
-                  <Button size="sm" onClick={() => ((dirty.current = false), load(true))}>
-                    Recarregar do arquivo
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => ((dirty.current = true), setExternal(""), flush())}>
-                    Manter a minha versão
-                  </Button>
-                </>
-              )}
-            </div>
+          {saveError && (
+            <Notice
+              tone="red"
+              icon={<TriangleAlert className="size-4" />}
+              title="A nota não foi salva"
+              actions={[
+                { label: "Tentar agora", onClick: () => ((retryDelay.current = 3000), flush()) },
+                { label: "Copiar o texto", onClick: () => copyText(noteAsText(noteRef.current ?? note)) },
+              ]}
+            >
+              {saveError}. Seu texto continua aqui, e o app tenta de novo sozinho.
+            </Notice>
+          )}
+          {note.envMissing && (
+            <Notice
+              icon={<Box className="size-4" />}
+              title={`O ambiente ${note.envName} não existe`}
+              actions={[
+                { label: "Escolher outro", onClick: () => setPickingEnv(true) },
+                { label: `Criar ${note.envName}`, onClick: () => navigate(`/envs?novo=${encodeURIComponent(note.envName)}`) },
+              ]}
+            >
+              Por enquanto a nota roda em main.
+            </Notice>
+          )}
+          {external === "deleted" && (
+            <Notice icon={<FileWarning className="size-4" />} title="O arquivo desta nota foi apagado ou movido fora do app">
+              O texto que está na tela ainda não foi perdido. Copie o que quiser guardar.
+            </Notice>
+          )}
+          {external === "changed" && (
+            <Notice
+              icon={<FileWarning className="size-4" />}
+              title="O arquivo mudou fora do app"
+              actions={[
+                { label: "Recarregar do arquivo", onClick: () => ((dirty.current = false), pendingSaves.delete(note.id), setSaveError(""), setSaveState("saved"), load(true)) },
+                { label: "Manter a minha", onClick: () => ((dirty.current = true), setExternal(""), flush()) },
+              ]}
+            >
+              Você também tem edições que ainda não foram salvas.
+            </Notice>
           )}
 
-          <div className="mt-6 flex flex-col gap-3">
+          <div className="flex flex-col gap-[18px]">
             {note.blocks.map((b, i) => {
               const focused = focusBlock === b.id || (focusBlock?.startsWith(b.id + ":") ?? false);
               return (
@@ -918,6 +1073,16 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
           </div>
         </div>
       </div>
+      {deleted && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-10 z-30 flex justify-center">
+          <div role="status" className="pointer-events-auto flex h-[42px] items-center gap-4 rounded-lg border border-line-strong bg-raise pr-2 pl-4 shadow-xl shadow-black/40">
+            <span className="text-[13px] text-text">Bloco excluído</span>
+            <button onClick={undoRemove} className="flex h-7 items-center gap-1.5 rounded px-2 text-[13px] font-medium text-link hover:bg-hover">
+              <Undo2 className="size-3.5" /> Desfazer
+            </button>
+          </div>
+        </div>
+      )}
       {more && <ContextMenu x={more.x} y={more.y} items={moreItems} onClose={() => setMore(null)} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu)} onClose={() => setMenu(null)} />}
       {moving && <FolderPicker title={`Mover "${note.title}"`} current={folderOf(note.path)} onClose={() => setMoving(false)} onPick={moveTo} />}
@@ -930,16 +1095,16 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
 }
 
 function BlockTools(p: { first: boolean; last: boolean; onUp: () => void; onDown: () => void; onDelete: () => void }) {
-  const cls = "rounded p-0.5 text-faint hover:bg-raise hover:text-text disabled:opacity-30";
+  const cls = "flex size-6 items-center justify-center rounded text-muted hover:bg-hover hover:text-text disabled:opacity-30";
   return (
-    <div className="absolute top-1 -left-8 flex flex-col opacity-0 transition-opacity group-hover:opacity-100">
-      <button className={cls} onClick={p.onUp} disabled={p.first} title="Mover para cima">
+    <div className="absolute top-1 -left-8 flex flex-col opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+      <button className={cls} onClick={p.onUp} disabled={p.first} title="Mover para cima" aria-label="Mover bloco para cima">
         <ArrowUp className="size-3.5" />
       </button>
-      <button className={cls} onClick={p.onDown} disabled={p.last} title="Mover para baixo">
+      <button className={cls} onClick={p.onDown} disabled={p.last} title="Mover para baixo" aria-label="Mover bloco para baixo">
         <ArrowDown className="size-3.5" />
       </button>
-      <button className={`${cls} hover:text-red`} onClick={p.onDelete} title="Excluir bloco">
+      <button className={`${cls} hover:text-red`} onClick={p.onDelete} title="Excluir bloco" aria-label="Excluir bloco">
         <Trash2 className="size-3.5" />
       </button>
     </div>

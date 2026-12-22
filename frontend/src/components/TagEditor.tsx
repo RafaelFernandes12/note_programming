@@ -40,20 +40,25 @@ export default function TagEditor({
   const suggestions = all.map((x) => x.tag).filter((t) => !has(t) && t.toLowerCase().includes(draft.toLowerCase().replace(/^#/, "")));
 
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1.5">
       {tags.map((t) => (
         <span key={t} className="tag-chip group">
           <button onClick={() => filter(t)} title={`Ver as notas com #${t}`}>
-            #{t}
+            {t}
           </button>
-          <button onClick={() => onChange(tags.filter((x) => x !== t))} className="ml-0.5 opacity-50 hover:opacity-100" title="Remover a tag">
-            <X className="size-2.5" />
+          <button
+            onClick={() => onChange(tags.filter((x) => x !== t))}
+            className="-mr-1 flex size-4 items-center justify-center rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-hover"
+            title="Remover a tag"
+            aria-label={`Remover a tag ${t}`}
+          >
+            <X className="size-3" />
           </button>
         </span>
       ))}
       {fromText.map((t) => (
-        <button key={t} onClick={() => filter(t)} className="tag-chip opacity-60" title={`#${t} está escrita no texto (clique para ver as notas com ela)`}>
-          #{t}
+        <button key={t} onClick={() => filter(t)} className="tag-chip border border-dashed border-accent/50 !bg-transparent" title={`#${t} está escrita no texto (clique para ver as notas com ela)`}>
+          {t}
         </button>
       ))}
       {adding ? (
@@ -80,7 +85,8 @@ export default function TagEditor({
               setAdding(false);
             }}
             placeholder="tag"
-            className="h-6 w-32 rounded-full border border-accent/40 bg-chrome pr-2 pl-5 text-xs text-text outline-none"
+            aria-label="Nova tag"
+            className="h-[22px] w-32 rounded-full border border-accent bg-raise pr-2 pl-5 text-[13px] text-text outline-none"
           />
           <datalist id="tag-suggestions">
             {suggestions.slice(0, 30).map((t) => (
@@ -89,12 +95,8 @@ export default function TagEditor({
           </datalist>
         </span>
       ) : (
-        <button
-          onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-line-strong px-2 py-0.5 text-xs text-faint hover:border-edge hover:text-text"
-          title="Adicionar tag (Ctrl+Shift+3)"
-        >
-          <Plus className="size-3" /> tag
+        <button onClick={() => setAdding(true)} className="ob-icon !h-6 !min-w-6" title="Adicionar tag (Ctrl+Shift+3)" aria-label="Adicionar tag">
+          <Plus className="size-4" />
         </button>
       )}
     </div>
