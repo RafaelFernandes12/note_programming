@@ -36,7 +36,9 @@ function App() {
 function RightSide() {
   const a = useActiveNote();
   const { rightOpen } = useData();
+  const { pathname } = useLocation();
   if (!rightOpen) return null;
+  if (pathname === "/claude") return <ClaudeSide list />;
   if (a) return <RightPanel note={a.note} env={a.env} changes={a.changes} onClearChanges={a.clearChanges} onOpenTitle={a.openLink} />;
   return <ClaudeSide />;
 }

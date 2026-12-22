@@ -14,6 +14,7 @@ export type Part =
 export interface ChatMessage {
   role: "user" | "assistant";
   text?: string; // usuário
+  note?: string; // título da nota enviada junto com a pergunta
   // assistente: partes por mensagem da API (id → partes), na ordem em que chegaram
   turns?: { id: string; parts: Part[] }[];
   error?: string;
@@ -44,7 +45,7 @@ interface Ctx {
   status: ClaudeStatus | null;
   mode: ClaudeMode;
   setMode: (m: ClaudeMode) => void;
-  send: (prompt: string, ctx: { notePath?: string; noteEnv?: string }) => Promise<void>;
+  send: (prompt: string, ctx: { notePath?: string; noteEnv?: string; noteTitle?: string }) => Promise<void>;
   stop: () => void;
   newChat: () => void;
   select: (id: string) => void;
@@ -204,7 +205,7 @@ export function ClaudeProvider({ children }: { children: ReactNode }) {
   });
 
   const send = useCallback(
-    async (prompt: string, ctx: { notePath?: string; noteEnv?: string }) => {
+    async (prompt: string, ctx: { notePath?: string; noteEnv?: string; noteTitle?: string }) => {
       let chat = current;
       if (!chat) {
         chat = emptyChat();
@@ -214,7 +215,7 @@ export function ClaudeProvider({ children }: { children: ReactNode }) {
       }
       const id = chat.id;
       const title = chat.messages.length === 0 ? prompt.trim().split("\n")[0].slice(0, 60) : chat.title;
-      update(id, (c) => ({ ...c, title, messages: [...c.messages, { role: "user", text: prompt }, { role: "assistant", turns: [] }], updatedAt: Date.now() }));
+      update(id, (c) => ({ ...c, title, messages: [...c.messages, { role: "user", text: prompt, note: ctx.notePath ? ctx.noteTitle : undefined }, { role: "assistant", turns: [] }], updatedAt: Date.now() }));
       setRunning((r) => ({ ...r, [id]: true }));
       try {
         await ClaudeSvc.Send({ chatId: id, prompt, mode, notePath: ctx.notePath ?? "", noteEnv: ctx.noteEnv ?? "", model: "" } as any);
