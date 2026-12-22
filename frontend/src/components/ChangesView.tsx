@@ -1,52 +1,14 @@
-import { ChevronRight, Eraser, Folder } from "lucide-react";
+import { ChevronDown, Eraser, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Block, Change } from "../lib/types";
-import { inputClass } from "./ui";
-
-interface Node {
-  name: string; // pode ser "a/b/c" quando pastas com um único filho são compactadas
-  path: string;
-  dirs: Map<string, Node>;
-  files: Change[];
-  count: number;
-}
-
-function build(changes: Change[]): Node {
-  const root: Node = { name: "/", path: "/", dirs: new Map(), files: [], count: 0 };
-  for (const c of changes) {
-    const parts = c.path.split("/").filter(Boolean);
-    let n = root;
-    n.count++;
-    for (let i = 0; i < parts.length - 1; i++) {
-      const p = "/" + parts.slice(0, i + 1).join("/");
-      let child = n.dirs.get(parts[i]);
-      if (!child) {
-        child = { name: parts[i], path: p, dirs: new Map(), files: [], count: 0 };
-        n.dirs.set(parts[i], child);
-      }
-      child.count++;
-      n = child;
-    }
-    n.files.push(c);
-  }
-  // compacta cadeias de pastas com um único filho (como o VS Code)
-  const compact = (n: Node): Node => {
-    for (const [k, d] of n.dirs) n.dirs.set(k, compact(d));
-    if (n.path !== "/" && n.files.length === 0 && n.dirs.size === 1) {
-      const only = [...n.dirs.values()][0];
-      return { ...only, name: `${n.name}/${only.name}` };
-    }
-    return n;
-  };
-  return compact(root);
-}
+import { PanelHeader } from "./ui";
 
 function ago(iso: string): string {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
   if (s < 60) return "agora";
-  if (s < 3600) return `${Math.floor(s / 60)} min`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h`;
-  return `${Math.floor(s / 86400)} d`;
+  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
+  return `há ${Math.floor(s / 86400)} d`;
 }
 
 interface Props {
@@ -56,105 +18,108 @@ interface Props {
   onClear: () => void;
 }
 
-/** Arquivos do ambiente criados/alterados durante as execuções da nota. */
+/** Quantos arquivos mostrar por bloco antes de "mostrar mais" (um apt install muda milhares). */
+const PAGE = 100;
+
+/** Arquivos do ambiente criados/alterados durante as execuções da nota, agrupados por bloco. */
 export default function ChangesView({ changes, blocks, onOpenFile, onClear }: Props) {
   const [filter, setFilter] = useState("");
   const [closed, setClosed] = useState<Set<string>>(new Set());
+  const [shown, setShown] = useState<Record<string, number>>({});
 
-  const blockLabel = useMemo(() => {
-    const m = new Map<string, string>();
-    blocks.filter((b) => b.type === "code").forEach((b, i) => m.set(b.id, `bloco ${i + 1}${b.language ? ` · ${b.language}` : ""}`));
-    return m;
-  }, [blocks]);
-
-  const visible = useMemo(() => {
+  const groups = useMemo(() => {
     const f = filter.trim().toLowerCase();
-    return f ? changes.filter((c) => c.path.toLowerCase().includes(f)) : changes;
-  }, [changes, filter]);
-  const tree = useMemo(() => build(visible), [visible]);
-
-  const render = (n: Node, depth: number): React.ReactNode => (
-    <>
-      {[...n.dirs.values()]
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((d) => {
-          // pastas grandes (ex.: /usr/share/doc depois de um apt install) começam fechadas
-          const isOpen = closed.has(d.path) ? false : !closed.has("!" + d.path) && (depth < 2 || d.count <= 8);
-          return (
-            <div key={d.path}>
-              <div
-                onClick={() => setClosed((s) => {
-                  const nx = new Set(s);
-                  if (isOpen) {
-                    nx.add(d.path);
-                    nx.delete("!" + d.path);
-                  } else {
-                    nx.delete(d.path);
-                    nx.add("!" + d.path);
-                  }
-                  return nx;
-                })}
-                className="flex h-6 cursor-pointer items-center gap-1 rounded pr-2 text-[13px] text-muted hover:bg-raise/70"
-                style={{ paddingLeft: 4 + depth * 12 }}
-              >
-                <ChevronRight className={`size-3 shrink-0 text-faint transition-transform ${isOpen ? "rotate-90" : ""}`} />
-                <Folder className="size-3.5 shrink-0 text-faint" />
-                <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                <span className="text-[10px] text-faint">{d.count}</span>
-              </div>
-              {isOpen && render(d, depth + 1)}
-            </div>
-          );
-        })}
-      {n.files
-        .sort((a, b) => a.path.localeCompare(b.path))
-        .map((c) => (
-          <div
-            key={c.path}
-            onClick={() => onOpenFile(c.path)}
-            title={`${c.path}\n${blockLabel.get(c.blockId) ?? "bloco removido"} · ${c.count}× · ${new Date(c.at).toLocaleString("pt-BR")}`}
-            className="flex h-6 cursor-pointer items-center gap-1.5 rounded pr-2 text-[13px] text-orange/90 hover:bg-raise/70"
-            style={{ paddingLeft: 4 + depth * 12 + 16 }}
-          >
-            <span className="min-w-0 flex-1 truncate">{c.path.split("/").pop()}</span>
-            <span className="shrink-0 text-[10px] text-faint">{blockLabel.get(c.blockId) ?? "—"}</span>
-            <span className="w-8 shrink-0 text-right text-[10px] text-faint">{ago(c.at)}</span>
-          </div>
-        ))}
-    </>
-  );
+    const visible = f ? changes.filter((c) => c.path.toLowerCase().includes(f)) : changes;
+    const code = blocks.filter((b) => b.type === "code");
+    const by = new Map<string, Change[]>();
+    for (const c of visible) by.set(c.blockId, [...(by.get(c.blockId) ?? []), c]);
+    return [...by.entries()]
+      .map(([blockId, files]) => {
+        const i = code.findIndex((b) => b.id === blockId);
+        const b = code[i];
+        const last = files.reduce((m, c) => (c.at > m ? c.at : m), files[0].at);
+        return {
+          blockId,
+          order: i < 0 ? Number.MAX_SAFE_INTEGER : i,
+          title: i < 0 ? "Bloco removido" : `Bloco ${i + 1}`,
+          meta: [b?.language ? langName(b.language) : "", ago(last)].filter(Boolean).join(", "),
+          files: files.sort((a, b) => a.path.localeCompare(b.path)),
+        };
+      })
+      .sort((a, b) => a.order - b.order);
+  }, [changes, blocks, filter]);
+  const total = groups.reduce((n, g) => n + g.files.length, 0);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="space-y-2 border-b border-line/80 px-3 py-2">
-        <p className="text-xs leading-relaxed text-faint">
-          Arquivos do ambiente criados ou alterados enquanto os blocos desta nota rodavam (instalações de pacotes, arquivos
-          gerados…). Exclusões não aparecem.
-        </p>
-        <div className="flex items-center gap-2">
-          <input className={`${inputClass} h-7 min-w-0 flex-1 text-xs`} placeholder="Filtrar caminho…" value={filter} onChange={(e) => setFilter(e.target.value)} />
-          <button
-            onClick={onClear}
-            disabled={changes.length === 0}
-            title="Esquecer a lista (não desfaz as alterações)"
-            className="flex items-center gap-1 rounded px-1.5 py-1 text-xs text-faint hover:bg-raise hover:text-text disabled:opacity-40"
-          >
-            <Eraser className="size-3.5" /> Limpar
-          </button>
+      <PanelHeader title={changes.length === 0 ? "Alterações" : `${changes.length} ${changes.length === 1 ? "arquivo alterado" : "arquivos alterados"}`}>
+        <button onClick={onClear} disabled={changes.length === 0} title="Esquecer a lista (não desfaz as alterações)" aria-label="Limpar a lista" className="ob-icon disabled:opacity-40">
+          <Eraser className="size-4" />
+        </button>
+      </PanelHeader>
+      {changes.length > 0 && (
+        <div className="flex items-center px-3 pb-2">
+          <label className="flex h-[30px] flex-1 items-center gap-1.5 rounded-[5px] border border-line-strong bg-raise px-2 focus-within:border-accent">
+            <Search className="size-3.5 shrink-0 text-muted" />
+            <input
+              className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-faint"
+              placeholder="Filtrar caminho"
+              aria-label="Filtrar caminho"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </label>
         </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto px-1 py-1 font-mono">
+      )}
+      <div className="min-h-0 flex-1 overflow-auto px-2">
         {changes.length === 0 ? (
-          <p className="px-2 py-3 font-sans text-xs text-faint">Nenhuma alteração registrada ainda. Rode um bloco de código.</p>
+          <p className="px-1.5 py-1 text-[12px] leading-[17px] text-muted">Nenhuma alteração registrada ainda. Rode um bloco de código.</p>
+        ) : total === 0 ? (
+          <p className="px-1.5 py-1 text-[12px] text-muted">Nenhum caminho com “{filter}”.</p>
         ) : (
-          <>
-            <div className="px-2 pb-1 font-sans text-xs text-faint">
-              {visible.length} {visible.length === 1 ? "arquivo" : "arquivos"}
-            </div>
-            {render(tree, 0)}
-          </>
+          groups.map((g) => {
+            const open = !closed.has(g.blockId);
+            const limit = shown[g.blockId] ?? PAGE;
+            return (
+              <div key={g.blockId} className="flex flex-col pb-2.5">
+                <button
+                  onClick={() => setClosed((s) => (s.has(g.blockId) ? new Set([...s].filter((x) => x !== g.blockId)) : new Set([...s, g.blockId])))}
+                  aria-expanded={open}
+                  className="flex h-7 items-center gap-1.5 rounded px-1.5 text-left hover:bg-hover"
+                >
+                  <ChevronDown className={`size-3.5 text-muted transition-transform ${open ? "" : "-rotate-90"}`} />
+                  <span className="text-[13px] leading-[18px] font-medium text-text">{g.title}</span>
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-faint">{g.meta}</span>
+                  {g.files.length > 1 && <span className="text-[12px] text-faint">{g.files.length}</span>}
+                </button>
+                {open &&
+                  g.files.slice(0, limit).map((c) => (
+                    <button
+                      key={c.path}
+                      onClick={() => onOpenFile(c.path)}
+                      title={`${c.path}\n${c.count}× · ${new Date(c.at).toLocaleString("pt-BR")}`}
+                      className="flex flex-col rounded py-1 pr-2 pl-[26px] text-left hover:bg-hover"
+                    >
+                      <span className="truncate font-mono text-[13px] leading-[18px] text-text">{c.path.split("/").pop()}</span>
+                      <span className="truncate text-[12px] leading-[17px] text-faint">{c.path.replace(/\/[^/]*$/, "") || "/"}</span>
+                    </button>
+                  ))}
+                {open && g.files.length > limit && (
+                  <button onClick={() => setShown((m) => ({ ...m, [g.blockId]: limit + PAGE * 5 }))} className="py-1 pl-[26px] text-left text-[12px] text-link hover:underline">
+                    Mostrar mais {Math.min(PAGE * 5, g.files.length - limit)} de {g.files.length - limit}
+                  </button>
+                )}
+              </div>
+            );
+          })
         )}
       </div>
+      <p className="border-t border-line px-3.5 py-2.5 text-[12px] leading-[17px] text-muted">Arquivos criados ou alterados enquanto os blocos rodavam. Os apagados não aparecem.</p>
     </div>
   );
+}
+
+const NAMES: Record<string, string> = { bash: "Bash", sh: "sh", python: "Python", "python-script": "Python", javascript: "JavaScript", typescript: "TypeScript", go: "Go", c: "C", cpp: "C++", rust: "Rust", java: "Java" };
+function langName(id: string) {
+  return NAMES[id] ?? id;
 }

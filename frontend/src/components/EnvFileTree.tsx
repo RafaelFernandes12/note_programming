@@ -1,10 +1,10 @@
-import { ChevronRight, File, FileCode2, FileText, Folder, FolderOpen, Link2, Loader2, Power, RefreshCw, SquareTerminal } from "lucide-react";
+import { ChevronRight, Copy, Link2, Loader2, MoreHorizontal, Power, RefreshCw, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { envApi, errorMessage, filesApi } from "../lib/api";
 import { useData } from "../lib/data";
 import { useEvent } from "../lib/events";
 import type { Change, Environment, FileEntry, Note } from "../lib/types";
-import { Button } from "./ui";
+import { Button, ContextMenu, PanelHeader } from "./ui";
 
 interface DirState {
   entries?: FileEntry[];
@@ -106,26 +106,27 @@ export default function EnvFileTree({ note, env, changes, onOpenFile }: Props) {
   };
 
   const rootState = dirs["/"];
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
   const renderDir = (dir: string, depth: number): React.ReactNode => {
     const st = dirs[dir];
     if (!st || (st.loading && !st.entries)) {
       return (
-        <div className="flex items-center gap-1 py-0.5 text-xs text-faint" style={{ paddingLeft: 8 + depth * 12 }}>
+        <div className="flex h-[25px] items-center gap-1 text-[12px] text-muted" style={{ paddingLeft: 8 + (depth - 1) * 15 }}>
           <Loader2 className="size-3 animate-spin" /> carregando…
         </div>
       );
     }
     if (st.error) {
       return (
-        <div className="py-0.5 text-xs text-red/80" style={{ paddingLeft: 8 + depth * 12 }}>
+        <div className="py-0.5 text-[12px] text-red" style={{ paddingLeft: 8 + (depth - 1) * 15 }}>
           {st.error}
         </div>
       );
     }
     if (st.entries?.length === 0) {
       return (
-        <div className="py-0.5 text-xs text-faint" style={{ paddingLeft: 8 + depth * 12 }}>
+        <div className="flex h-[25px] items-center text-[12px] text-muted" style={{ paddingLeft: 8 + (depth - 1) * 15 }}>
           {st.offline ? "ambiente desligado" : "vazio"}
         </div>
       );
@@ -145,28 +146,29 @@ export default function EnvFileTree({ note, env, changes, onOpenFile }: Props) {
                 ref={isNote ? noteRow : undefined}
                 onClick={() => (isDir ? toggle(e.path) : onOpenFile(e.path))}
                 title={e.path + (isNote ? " (esta nota)" : isChanged ? " (alterado por esta nota)" : "")}
-                className={`group flex h-6 cursor-pointer items-center gap-1 rounded pr-1 text-[13px] ${
-                  isNote ? "bg-accent/25 text-link ring-1 ring-accent/40" : "hover:bg-raise/70"
-                } ${!isNote && onPath ? "font-medium text-link" : ""} ${!isNote && !onPath ? (isChanged ? "text-orange" : "text-muted") : ""}`}
-                style={{ paddingLeft: 4 + depth * 12 }}
+                aria-current={isNote ? "page" : undefined}
+                className={`group flex h-[25px] cursor-pointer items-center gap-[5px] rounded pr-2 ${isNote ? "bg-accent-soft text-text" : "hover:bg-hover"} ${
+                  !isNote ? (isChanged ? "text-text" : onPath ? "text-text" : "text-muted") : ""
+                }`}
+                style={{ paddingLeft: 8 + (depth - 1) * 15 }}
               >
                 {isDir ? (
-                  <ChevronRight className={`size-3 shrink-0 text-faint transition-transform ${isOpen ? "rotate-90" : ""}`} />
+                  <ChevronRight className={`size-3.5 shrink-0 text-muted transition-transform ${isOpen ? "rotate-90" : ""}`} />
                 ) : (
-                  <span className="w-3 shrink-0" />
+                  <span className="w-[13px] shrink-0" />
                 )}
-                <EntryIcon entry={e} open={isOpen} isNote={isNote} />
-                <span className="min-w-0 flex-1 truncate">{e.name}</span>
-                {isNote && <span className="shrink-0 rounded bg-accent/30 px-1 text-[10px] text-link">esta nota</span>}
-                {isChanged && !isNote && <span className="shrink-0 text-[10px] font-semibold text-orange" title="alterado por esta nota">M</span>}
-                {hasChanged && !isChanged && <span className="size-1.5 shrink-0 rounded-full bg-orange/70" title="contém arquivos alterados por esta nota" />}
+                {(e.type === "link" || e.type === "linkdir") && <Link2 className="size-3 shrink-0 text-cyan" aria-label="link" />}
+                <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] leading-[18px]">{e.name}</span>
+                {isChanged && !isNote && <span className="shrink-0 text-[12px] text-faint">alterado</span>}
+                {hasChanged && !isChanged && <span className="size-[7px] shrink-0 rounded-full bg-yellow" title="contém arquivos alterados por esta nota" />}
                 {isDir && (
                   <button
                     title="Abrir terminal aqui"
+                    aria-label="Abrir terminal aqui"
                     onClick={(ev) => (ev.stopPropagation(), openTerminal(env.id, e.path))}
-                    className="hidden rounded p-0.5 text-faint group-hover:block hover:bg-line-strong hover:text-text"
+                    className="hidden size-5 items-center justify-center rounded text-muted group-hover:flex hover:bg-hover hover:text-text"
                   >
-                    <SquareTerminal className="size-3" />
+                    <SquareTerminal className="size-3.5" />
                   </button>
                 )}
               </div>
@@ -175,7 +177,7 @@ export default function EnvFileTree({ note, env, changes, onOpenFile }: Props) {
           );
         })}
         {st.truncated && (
-          <div className="py-0.5 text-xs text-faint" style={{ paddingLeft: 8 + depth * 12 }}>
+          <div className="py-0.5 text-[12px] text-muted" style={{ paddingLeft: 8 + (depth - 1) * 15 }}>
             … (lista cortada)
           </div>
         )}
@@ -185,45 +187,43 @@ export default function EnvFileTree({ note, env, changes, onOpenFile }: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-1 border-b border-line/80 px-3 py-1.5">
-        <code className="min-w-0 flex-1 truncate text-[11px] text-faint" title={note.fullPath}>
-          {note.fullPath}
-        </code>
-        <button onClick={refresh} title="Atualizar" className="rounded p-1 text-faint hover:bg-raise hover:text-text">
-          <RefreshCw className="size-3.5" />
+      <PanelHeader title={`Arquivos de ${env.name}`}>
+        <button onClick={refresh} title="Atualizar" aria-label="Atualizar" className="ob-icon">
+          <RefreshCw className="size-4" />
         </button>
-      </div>
+        <button onClick={(ev) => setMenu({ x: ev.clientX - 180, y: ev.clientY + 10 })} title="Mais opções" aria-label="Mais opções" className="ob-icon">
+          <MoreHorizontal className="size-4" />
+        </button>
+      </PanelHeader>
       {rootState?.offline && (
-        <div className="m-2 flex items-center gap-2 rounded-md border border-line bg-chrome/60 p-2 text-xs text-muted">
-          <span className="flex-1">Ambiente desligado: só o /workspace (que fica no host) pode ser visto.</span>
-          <Button size="sm" variant="ghost" onClick={() => envApi.start(env.id)} disabled={env.status !== "stopped"}>
-            <Power className="size-3" /> Ligar
+        <div className="mx-2 mb-2 flex items-center gap-2 rounded-lg bg-raise px-3 py-2 text-[12px] leading-[17px] text-muted">
+          <span className="flex-1">Ambiente desligado: só o /workspace, que fica no seu computador, pode ser visto.</span>
+          <Button size="sm" onClick={() => envApi.start(env.id)} disabled={env.status !== "stopped"}>
+            <Power className="size-3.5" /> Ligar
           </Button>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-auto px-1 py-1 font-mono">
-        <div className="flex h-6 items-center gap-1 px-1 text-[13px] text-link">
-          <Folder className="size-3.5" /> /
-        </div>
-        {renderDir("/", 1)}
+      <div className="min-h-0 flex-1 overflow-auto px-2 pb-2" style={{ scrollbarWidth: "thin" }}>
+        <div className="flex flex-col gap-px">{renderDir("/", 1)}</div>
       </div>
+      {changedDirs.size > 0 && (
+        <div className="flex items-center gap-[7px] border-t border-line px-3.5 py-2.5">
+          <span className="size-[7px] shrink-0 rounded-full bg-yellow" />
+          <p className="text-[12px] leading-4 text-faint">Pasta com arquivo que um bloco alterou</p>
+        </div>
+      )}
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: "Terminal na pasta da nota", icon: <SquareTerminal className="size-3.5" />, onClick: () => openTerminal(env.id, note.fullPath.replace(/\/[^/]*$/, "")) },
+            { label: "Terminal na raiz", icon: <SquareTerminal className="size-3.5" />, onClick: () => openTerminal(env.id, "/") },
+            { label: "Copiar caminho da nota", icon: <Copy className="size-3.5" />, onClick: () => navigator.clipboard?.writeText(note.fullPath) },
+          ]}
+        />
+      )}
     </div>
   );
-}
-
-function EntryIcon({ entry, open, isNote }: { entry: FileEntry; open: boolean; isNote: boolean }) {
-  const cls = "size-3.5 shrink-0";
-  if (entry.type === "dir" || entry.type === "linkdir") {
-    const I = open ? FolderOpen : Folder;
-    return (
-      <span className="relative">
-        <I className={`${cls} text-faint`} />
-        {entry.type === "linkdir" && <Link2 className="absolute -right-1 -bottom-1 size-2 text-cyan" />}
-      </span>
-    );
-  }
-  if (entry.type === "link") return <Link2 className={`${cls} text-cyan`} />;
-  if (isNote || entry.name.endsWith(".md")) return <FileText className={`${cls} ${isNote ? "text-link" : "text-faint"}`} />;
-  if (/\.(py|js|ts|go|java|c|cpp|rs|sh|rb|php|sql|ya?ml|json|toml)$/i.test(entry.name)) return <FileCode2 className={`${cls} text-faint`} />;
-  return <File className={`${cls} text-faint`} />;
 }

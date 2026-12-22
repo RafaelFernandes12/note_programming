@@ -1,22 +1,4 @@
-import {
-  CornerDownRight,
-  CornerUpLeft,
-  FileDiff,
-  FileText,
-  FileUp,
-  FolderTree,
-  Image,
-  Link2,
-  Monitor,
-  Music,
-  PanelRight,
-  Plus,
-  Search,
-  SquarePlay,
-  Video,
-  X,
-  Sparkles,
-} from "lucide-react";
+import { CornerDownRight, CornerUpLeft, FileDiff, FileText, FileUp, FolderTree, Image, Link2, Monitor, Music, PanelRight, Plus, Search, SquarePlay, Video, X, Sparkles, MessageSquare, ChevronDown } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { envApi, errorMessage, filesApi, labApi, notesApi } from "../lib/api";
@@ -25,12 +7,12 @@ import { mediaKind, parseYouTube, sideKey, type SideItem } from "../lib/side";
 import type { Change, Environment, Note, NoteSummary } from "../lib/types";
 import { outgoingLinks } from "../lib/wikilinks";
 import ChangesView from "./ChangesView";
-import ClaudePanel from "./ClaudePanel";
+import ClaudePanel, { ChatList } from "./ClaudePanel";
 import { promptDialog } from "./dialog";
 import EnvFileTree from "./EnvFileTree";
 import FileViewer from "./FileViewer";
 import NoteEditor from "./NoteEditor";
-import { ContextMenu, inputClass, Modal, type MenuItem } from "./ui";
+import { PanelHeader, ContextMenu, inputClass, Modal, type MenuItem } from "./ui";
 import MediaViewer from "./viewers/MediaViewer";
 import { WINDOW_CONTROLS_WIDTH } from "./WindowControls";
 import YouTubeViewer from "./viewers/YouTubeViewer";
@@ -57,7 +39,7 @@ interface Props {
 export default function RightPanel({ note, env, changes, onClearChanges, onOpenTitle }: Props) {
   const { notes, envs, envById, sideItems, sideActive, setSideActive, openSide, closeSide, rightOpen } = useData();
   const navigate = useNavigate();
-  const [toolWidth, setToolWidth] = usePersistent("right.width", 340);
+  const [toolWidth, setToolWidth] = usePersistent("right.width", 300);
   const [contentWidth, setContentWidth] = usePersistent("right.contentWidth", Math.round(window.innerWidth * 0.42));
   const [viewing, setViewing] = useState<string | null>(null);
   const [backlinks, setBacklinks] = useState<NoteSummary[]>([]);
@@ -84,9 +66,15 @@ export default function RightPanel({ note, env, changes, onClearChanges, onOpenT
   const width = item ? contentWidth : toolWidth;
   const setWidth = item ? setContentWidth : setToolWidth;
 
+  // trecho de cada nota que aponta para esta (a linha onde o link aparece)
+  const [context, setContext] = useState<Record<string, string>>({});
   useEffect(() => {
     notesApi.backlinks(note.id).then(setBacklinks);
-  }, [note.id, notes]);
+    notesApi.search(note.title).then(
+      (hits) => setContext(Object.fromEntries(hits.filter((h) => h.snippets.length).map((h) => [h.id, h.snippets[0]]))),
+      () => {},
+    );
+  }, [note.id, note.title, notes]);
   const outgoing = outgoingLinks(note.blocks);
 
   // .md de nota abre a nota; PDFs/vídeos/imagens abrem aqui; o resto no visualizador de texto
@@ -165,23 +153,24 @@ export default function RightPanel({ note, env, changes, onClearChanges, onOpenT
     <button
       key={t}
       onClick={() => setSideActive(t)}
-      title={label}
-      className={`relative my-1.5 flex shrink-0 items-center gap-1 rounded-md px-2 text-xs ${active === t ? "bg-[var(--ob-active)] text-text" : "text-faint hover:bg-[var(--ob-hover)] hover:text-text"}`}
+      title={count ? `${label} (${count})` : label}
+      aria-label={label}
+      aria-pressed={active === t}
+      className={`relative flex h-7 w-8 shrink-0 items-center justify-center rounded ${active === t ? "bg-hover text-text" : "text-muted hover:bg-hover hover:text-text"}`}
     >
       {icon}
-      {count !== undefined && count > 0 && <span className="text-[10px] text-faint">{count}</span>}
     </button>
   );
 
   return (
-    <aside className="ob-bg-2 ob-border relative flex shrink-0 flex-col border-l" style={{ width }}>
+    <aside className="relative flex shrink-0 flex-col border-l border-line bg-chrome" style={{ width }} aria-label="Painel direito">
       <div onMouseDown={startDrag} className="absolute inset-y-0 -left-0.5 z-10 w-1 cursor-col-resize hover:bg-accent/40" />
-      <div className="ob-border drag-region flex h-10 shrink-0 items-stretch overflow-x-auto border-b px-1" style={{ paddingRight: WINDOW_CONTROLS_WIDTH + 4 }}>
-        {toolTab("files", <FolderTree className="size-3.5" />, "Arquivos")}
-        {toolTab("changes", <FileDiff className="size-3.5" />, "Alterações", changes.length)}
-        {toolTab("links", <Link2 className="size-3.5" />, "Links", backlinks.length + outgoing.length)}
-        {toolTab("claude", <Sparkles className="size-3.5" />, "Claude")}
-        {sideItems.length > 0 && <div className="my-2 w-px shrink-0 bg-raise" />}
+      <div className="drag-region flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-line pl-2" style={{ paddingRight: WINDOW_CONTROLS_WIDTH + 4, scrollbarWidth: "none" }}>
+        {toolTab("files", <FolderTree className="size-4" />, "Arquivos do ambiente")}
+        {toolTab("changes", <FileDiff className="size-4" />, "Alterações", changes.length)}
+        {toolTab("links", <Link2 className="size-4" />, "Links", backlinks.length + outgoing.length)}
+        {toolTab("claude", <MessageSquare className="size-4" />, "Claude")}
+        {sideItems.length > 0 && <div className="mx-1 h-4 w-px shrink-0 bg-line-strong" />}
         {sideItems.map((it) => {
           const key = sideKey(it);
           return (
@@ -189,57 +178,61 @@ export default function RightPanel({ note, env, changes, onClearChanges, onOpenT
               key={key}
               onClick={() => setSideActive(key)}
               onAuxClick={(e) => e.button === 1 && closeSide(key)}
-              className={`no-drag group my-1.5 flex max-w-44 shrink-0 cursor-pointer items-center gap-1.5 rounded-md pr-1 pl-2 text-xs ${active === key ? "bg-[var(--ob-active)] text-text" : "text-faint hover:bg-[var(--ob-hover)] hover:text-text"}`}
+              className={`no-drag group flex h-7 max-w-44 shrink-0 cursor-pointer items-center gap-1.5 rounded pr-1 pl-2 text-[12px] ${active === key ? "bg-hover text-text" : "text-muted hover:bg-hover hover:text-text"}`}
               title={titleOf(it)}
             >
               <ItemIcon item={it} />
               <span className="truncate">{titleOf(it)}</span>
               <button
                 onClick={(e) => (e.stopPropagation(), closeSide(key))}
-                className="rounded p-0.5 text-faint opacity-0 group-hover:opacity-100 hover:bg-raise hover:text-text"
+                className="flex size-5 items-center justify-center rounded text-muted opacity-0 group-hover:opacity-100 hover:bg-hover hover:text-text"
                 title="Fechar"
+                aria-label="Fechar"
               >
                 <X className="size-3" />
               </button>
             </div>
           );
         })}
-        <button onClick={openMenu} className="ml-auto shrink-0 px-2 text-faint hover:text-text" title="Abrir do outro lado: nota, YouTube, PDF, vídeo, tela de VM">
+        <div className="min-w-0 flex-1" />
+        <button onClick={openMenu} className="ob-icon shrink-0" title="Abrir do outro lado: nota, YouTube, PDF, vídeo, tela de VM" aria-label="Abrir do outro lado">
           <Plus className="size-4" />
         </button>
       </div>
       {error && (
-        <p className="bg-red/10 px-3 py-1.5 text-xs text-red" onClick={() => setError("")}>
+        <p className="bg-red-soft px-3.5 py-1.5 text-[12px] text-red" onClick={() => setError("")}>
           {error}
         </p>
       )}
 
       {active === "files" &&
-        (env ? <EnvFileTree note={note} env={env} changes={changes} onOpenFile={openFile} /> : <p className="p-4 text-xs text-faint">Ambiente não encontrado.</p>)}
+        (env ? <EnvFileTree note={note} env={env} changes={changes} onOpenFile={openFile} /> : <p className="p-4 text-[12px] text-muted">Ambiente não encontrado.</p>)}
       {active === "claude" && <ClaudePanel note={{ path: note.path, title: note.title, envId: note.envId }} />}
       {active === "changes" && <ChangesView changes={changes} blocks={note.blocks} onOpenFile={openFile} onClear={onClearChanges} />}
       {active === "links" && (
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 text-sm">
-          <Section icon={<CornerUpLeft className="size-3.5" />} title="Links para esta nota" count={backlinks.length}>
-            {backlinks.length === 0 && <Empty>Nenhuma nota aponta para esta.</Empty>}
-            {backlinks.map((b) => (
-              <Item key={b.id} onClick={() => navigate(`/note/${b.id}`)} onBeside={() => openSide({ kind: "note", id: b.id })}>
-                {b.title}
-              </Item>
-            ))}
-          </Section>
-          <Section icon={<CornerDownRight className="size-3.5" />} title="Links desta nota" count={outgoing.length}>
-            {outgoing.length === 0 && <Empty>Use [[Título]] no texto.</Empty>}
-            {outgoing.map((t) => {
-              const exists = notes.some((n) => n.title.toLowerCase() === t.toLowerCase());
-              return (
-                <Item key={t} onClick={() => onOpenTitle(t)} onBeside={() => onOpenTitle(t, "beside")} dim={!exists}>
-                  {t}
-                  {!exists && <span className="ml-1 text-[10px] text-faint">(criar)</span>}
+        <div className="flex min-h-0 flex-1 flex-col">
+          <PanelHeader title="Links" />
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+            <Section title="Apontam para esta nota" count={backlinks.length}>
+              {backlinks.length === 0 && <Empty>Nenhuma nota aponta para esta.</Empty>}
+              {backlinks.map((b) => (
+                <Item key={b.id} onClick={() => navigate(`/note/${b.id}`)} onBeside={() => openSide({ kind: "note", id: b.id })} hint={context[b.id]}>
+                  {b.title}
                 </Item>
-              );
-            })}
-          </Section>
+              ))}
+            </Section>
+            <Section title="Esta nota aponta para" count={outgoing.length}>
+              {outgoing.length === 0 && <Empty>Use [[Título]] no texto.</Empty>}
+              {outgoing.map((t) => {
+                const exists = notes.some((n) => n.title.toLowerCase() === t.toLowerCase());
+                return (
+                  <Item key={t} onClick={() => onOpenTitle(t)} onBeside={() => onOpenTitle(t, "beside")} dim={!exists} create={!exists ? () => onOpenTitle(t) : undefined}>
+                    {t}
+                  </Item>
+                );
+              })}
+            </Section>
+          </div>
         </div>
       )}
       {item && <SideContent key={sideKey(item)} item={item} mainNoteId={note.id} replace={(it) => openSide(it, sideKey(item))} />}
@@ -355,39 +348,61 @@ function NotePicker({ exclude, onClose, onPick }: { exclude: string; onClose: ()
   );
 }
 
-function Section({ icon, title, count, children }: { icon: React.ReactNode; title: string; count: number; children: React.ReactNode }) {
+function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
   return (
-    <section className="mb-5">
-      <h3 className="mb-1 flex items-center gap-1.5 text-xs font-medium tracking-wide text-faint uppercase">
-        {icon}
-        <span className="truncate">{title}</span>
-        <span className="ml-auto text-faint">{count}</span>
-      </h3>
-      <div className="flex flex-col">{children}</div>
+    <section className="pb-3">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex h-7 w-full items-center gap-1.5 rounded px-1.5 text-left hover:bg-hover">
+        <ChevronDown className={`size-3.5 text-muted transition-transform ${open ? "" : "-rotate-90"}`} />
+        <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] font-medium text-text">{title}</span>
+        <span className="text-[12px] text-faint">{count}</span>
+      </button>
+      {open && <div className="flex flex-col gap-0.5 pt-0.5">{children}</div>}
     </section>
   );
 }
 
-function Item({ children, onClick, onBeside, dim }: { children: React.ReactNode; onClick: () => void; onBeside: () => void; dim?: boolean }) {
+function Item({
+  children,
+  onClick,
+  onBeside,
+  dim,
+  hint,
+  create,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  onBeside: () => void;
+  dim?: boolean;
+  hint?: string;
+  create?: () => void;
+}) {
   return (
-    <div className="group flex items-center rounded hover:bg-raise/70">
-      <button onClick={onClick} className={`min-w-0 flex-1 truncate px-1.5 py-1 text-left ${dim ? "text-faint" : "text-link"}`}>
-        {children}
+    <div className="group flex items-start rounded hover:bg-hover">
+      <button onClick={onClick} className="min-w-0 flex-1 px-1.5 py-1 pl-6 text-left">
+        <span className={`block truncate text-[13px] leading-[18px] ${dim ? "text-faint" : "text-text"}`}>{children}</span>
+        {hint && <span className="mt-0.5 line-clamp-2 block text-[12px] leading-[17px] text-muted">{hint}</span>}
       </button>
-      <button onClick={onBeside} title="Abrir ao lado" className="hidden rounded p-1 text-faint group-hover:block hover:text-text">
-        <PanelRight className="size-3.5" />
-      </button>
+      {create ? (
+        <button onClick={create} className="shrink-0 px-1.5 py-1 text-[12px] leading-[18px] text-link hover:underline">
+          Criar nota
+        </button>
+      ) : (
+        <button onClick={onBeside} title="Abrir ao lado" aria-label="Abrir ao lado" className="ob-icon invisible shrink-0 group-hover:visible">
+          <PanelRight className="size-3.5" />
+        </button>
+      )}
     </div>
   );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="px-1.5 py-1 text-xs text-faint">{children}</p>;
+  return <p className="px-1.5 py-1 pl-6 text-[12px] text-muted">{children}</p>;
 }
 
 /** Painel direito sem nota aberta: só o chat do Claude. */
-export function ClaudeSide() {
-  const [width, setWidth] = usePersistent("right.width", 340);
+export function ClaudeSide({ list }: { list?: boolean } = {}) {
+  const [width, setWidth] = usePersistent("right.width", 300);
   const startDrag = (e: React.MouseEvent) => {
     const startX = e.clientX;
     const startW = width;
@@ -400,12 +415,24 @@ export function ClaudeSide() {
     window.addEventListener("mouseup", up);
   };
   return (
-    <aside className="ob-bg-2 ob-border relative flex shrink-0 flex-col border-l" style={{ width }}>
+    <aside className="relative flex shrink-0 flex-col border-l border-line bg-chrome" style={{ width }} aria-label="Painel direito">
       <div onMouseDown={startDrag} className="absolute inset-y-0 -left-0.5 z-10 w-1 cursor-col-resize hover:bg-accent/40" />
-      <div className="ob-border drag-region flex h-10 shrink-0 items-center gap-1.5 border-b px-3 text-xs text-text" style={{ paddingRight: WINDOW_CONTROLS_WIDTH + 4 }}>
-        <Sparkles className="size-3.5 text-link" /> Claude
+      <div className="drag-region flex h-10 shrink-0 items-center gap-1 border-b border-line pl-2" style={{ paddingRight: WINDOW_CONTROLS_WIDTH + 4 }}>
+        {list ? (
+          <h2 className="pl-1.5 text-[13px] font-medium text-text">Conversas</h2>
+        ) : (
+          <span className="flex h-7 w-8 items-center justify-center rounded bg-hover text-text" title="Claude">
+            <MessageSquare className="size-4" />
+          </span>
+        )}
       </div>
-      <ClaudePanel />
+      {list ? (
+        <div className="flex min-h-0 flex-1 flex-col pt-2">
+          <ChatList />
+        </div>
+      ) : (
+        <ClaudePanel />
+      )}
     </aside>
   );
 }
