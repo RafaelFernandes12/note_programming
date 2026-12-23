@@ -100,7 +100,11 @@ body,
   border-radius: 4px;
 }
 .cm-editor :focus-visible,
-.cm-content:focus-visible {
+.cm-content:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  /* campos mostram o foco pela borda roxa */
   outline: none;
 }
 

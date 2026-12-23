@@ -87,6 +87,7 @@ export function Modal({
   wide,
   footer,
   top,
+  size,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -95,6 +96,8 @@ export function Modal({
   footer?: ReactNode;
   /** No alto da tela, como a busca rápida do Obsidian. */
   top?: boolean;
+  /** lg: 640 px (formulários). */
+  size?: "lg";
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -109,7 +112,7 @@ export function Modal({
       <div
         role="dialog"
         aria-modal="true"
-        className={`flex max-h-full w-full flex-col rounded-xl border border-line-strong bg-bg shadow-2xl shadow-black/50 ${wide ? "max-w-5xl" : top ? "max-w-2xl" : "max-w-md"}`}
+        className={`flex max-h-full w-full flex-col rounded-xl border border-line-strong bg-bg shadow-2xl shadow-black/50 ${wide ? "max-w-5xl" : top ? "max-w-2xl" : size === "lg" ? "max-w-[640px]" : "max-w-md"}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex min-w-0 items-center gap-2 px-6 pt-5 pb-1">
@@ -229,7 +232,7 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div role="tablist" className="flex items-center gap-[3px] self-start rounded-[7px] bg-raise p-[3px]">
+    <div role="tablist" className="flex w-fit items-center gap-[3px] self-start rounded-[7px] bg-raise p-[3px]">
       {options.map((o) => (
         <button
           key={o.value}
@@ -300,7 +303,7 @@ export function FormRow({ label, hint, children }: { label: ReactNode; hint?: Re
         <div className="text-[15px] leading-5 text-text">{label}</div>
         {hint && <div className="text-[12px] leading-[17px] text-muted">{hint}</div>}
       </div>
-      <div className="flex w-[210px] shrink-0 justify-end">{children}</div>
+      <div className="flex w-[min(260px,50%)] shrink-0 justify-end">{children}</div>
     </div>
   );
 }

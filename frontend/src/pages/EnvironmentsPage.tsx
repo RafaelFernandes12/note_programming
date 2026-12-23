@@ -1,110 +1,171 @@
-import { ChevronRight, HardDrive, Hammer, KeyRound, Monitor, MonitorDown, Play, Plus, Power, ScrollText, SquareTerminal, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { ChevronRight, Hammer, KeyRound, Monitor, MonitorDown, MoreHorizontal, Plus, ScrollText, SquareTerminal, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { confirmDialog } from "../components/dialog";
-import { Button, EnvIcon, Field, inputClass, kindLabel, Modal, StatusDot, STATUS_LABEL } from "../components/ui";
+import ViewHeader from "../components/ViewHeader";
+import { Button, ContextMenu, EnvIcon, Field, FormRow, inputClass, kindLabel, Modal, Segmented, StatusDot, STATUS_LABEL, Toggle, type MenuItem } from "../components/ui";
 import { envApi, errorMessage } from "../lib/api";
 import { useData } from "../lib/data";
 import { useEvent } from "../lib/events";
+import { useTabs } from "../lib/tabs";
 import type { CreateEnvRequest, Environment, ImagePreset, VBoxVM } from "../lib/types";
+
+/** Quantas notas abertas (abas e divisão) e terminais usam cada ambiente agora. */
+function useEnvUsage() {
+  const { notes, terminals, split } = useData();
+  const tabs = useTabs();
+  return useMemo(() => {
+    const envOf = new Map(notes.map((n) => [n.id, n.envId]));
+    const paths = [...tabs.tabs.map((t) => tabs.current(t)), ...(split?.tabs.map((t) => t.history[t.index]) ?? [])];
+    const open = new Map<string, Set<string>>();
+    for (const p of paths) {
+      const m = p?.match(/^\/note\/([^/]+)/);
+      const env = m && envOf.get(m[1]);
+      if (env) open.set(env, (open.get(env) ?? new Set()).add(m[1]));
+    }
+    const term = new Map<string, number>();
+    for (const t of terminals) term.set(t.envId, (term.get(t.envId) ?? 0) + 1);
+    return (id: string) => ({ notes: open.get(id)?.size ?? 0, terminals: term.get(id) ?? 0 });
+  }, [notes, terminals, split, tabs]);
+}
+
+function usageText(u: { notes: number; terminals: number }) {
+  const parts = [];
+  if (u.notes) parts.push(u.notes === 1 ? "1 nota aberta" : `${u.notes} notas abertas`);
+  if (u.terminals) parts.push(u.terminals === 1 ? "1 terminal" : `${u.terminals} terminais`);
+  return parts.join(" e ");
+}
 
 export default function EnvironmentsPage() {
   const { envs, system, notes, refreshEnvs, refreshSystem } = useData();
-  const [creating, setCreating] = useState(false);
-
-  return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-5xl px-10 py-10">
-        <div className="flex items-end gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Ambientes</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted">
-              Cada nota roda num ambiente: um container ou uma VM do VirtualBox (o <b className="font-medium text-text">main</b>{" "}
-              é o padrão). O cofre de notas aparece em <code className="text-text">/workspace/notes</code> em todos eles, e o
-              código roda na pasta da nota. O ambiente liga quando você abre uma nota dele e desliga (VMs: suspende) quando nada mais
-              o usa. Ligar por aqui deixa o ambiente <b className="font-medium text-text">fixado</b>: ele só desliga pelo botão.
-            </p>
-          </div>
-          <Button variant="primary" className="ml-auto" onClick={() => setCreating(true)}>
-            <Plus className="size-4" /> Novo ambiente
-          </Button>
-        </div>
-
-        {system && <SystemBar onBuilt={refreshSystem} />}
-
-        {creating && (
-          <CreateForm
-            onClose={() => setCreating(false)}
-            onCreated={() => {
-              setCreating(false);
-              refreshEnvs();
-            }}
-          />
-        )}
-
-        <div className="mt-6 flex flex-col gap-3">
-          {envs.map((e) => (
-            <EnvCard key={e.id} env={e} noteCount={notes.filter((n) => n.envId === e.id).length} />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SystemBar({ onBuilt }: { onBuilt: () => void }) {
-  const { system } = useData();
+  const [params, setParams] = useSearchParams();
+  const [creating, setCreating] = useState<string | null>(params.get("novo"));
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [building, setBuilding] = useState(false);
-  const [log, setLog] = useState<string[]>([]);
-  const [showLog, setShowLog] = useState(false);
+  const [buildLog, setBuildLog] = useState<string[]>([]);
+  const [showBuildLog, setShowBuildLog] = useState(false);
+  const usage = useEnvUsage();
 
   useEvent<{ envId: string; line: string }>("env:log", (ev) => {
     if (ev.envId !== "polyglot") return;
-    setLog((l) => [...l.slice(-400), ev.line]);
+    setBuildLog((l) => [...l.slice(-400), ev.line]);
     if (ev.line.startsWith("Imagem ") || ev.line.startsWith("Erro:")) {
       setBuilding(false);
-      onBuilt();
+      refreshSystem();
     }
   });
+  const build = () => {
+    setBuildLog([]);
+    setBuilding(true);
+    setShowBuildLog(true);
+    envApi.buildPolyglot();
+  };
 
-  if (!system) return null;
-  const pill = (ok: boolean, label: string, err?: string) => (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs ${ok ? "bg-green/10 text-green" : "bg-red/10 text-red"}`} title={err}>
-      <span className={`size-1.5 rounded-full ${ok ? "bg-green" : "bg-red"}`} />
-      {label}
-    </span>
-  );
+  const on = envs.filter((e) => e.status === "running").length;
+  const starting = envs.filter((e) => ["starting", "booting", "provisioning"].includes(e.status)).length;
 
   return (
-    <div className="mt-6 rounded-xl border border-line bg-chrome/40 p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {pill(system.docker, "Docker", system.dockerError)}
-        {pill(system.vbox, "VirtualBox", system.vboxError)}
-        {system.docker && (
-          <span className="ml-auto flex items-center gap-2 text-xs text-muted">
-            Imagem padrão <code className="text-text">notes-lab/polyglot</code>:
-            {system.polyglot ? <span className="text-green">pronta</span> : <span className="text-orange">não construída</span>}
-            <Button
-              size="sm"
-              disabled={building}
-              onClick={() => {
-                setLog([]);
-                setBuilding(true);
-                setShowLog(true);
-                envApi.buildPolyglot();
-              }}
-            >
-              <Hammer className="size-3" /> {building ? "Construindo…" : system.polyglot ? "Reconstruir" : "Construir"}
+    <div className="relative flex h-full min-h-0 flex-col">
+      <ViewHeader
+        title="Ambientes"
+        right={
+          <button className="ob-icon" title="Mais opções" aria-label="Mais opções" onClick={(e) => setMenu({ x: e.clientX - 230, y: e.clientY + 12 })}>
+            <MoreHorizontal className="size-4" />
+          </button>
+        }
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[1064px] px-8 pt-6 pb-16">
+          <div className="flex items-start gap-6">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[26px] leading-8 font-bold tracking-[-0.015em] text-text">Ambientes</h1>
+              <p className="mt-2 max-w-[640px] text-[14px] leading-[21px] text-muted">
+                Onde o código das notas roda. Cada um liga quando você abre uma nota dele e desliga quando ninguém mais usa. Se você ligar
+                por aqui, ele fica fixado até você desligar.
+              </p>
+            </div>
+            <Button variant="primary" onClick={() => setCreating("")}>
+              <Plus className="size-4" /> Novo ambiente
             </Button>
-            {log.length > 0 && (
-              <button className="text-faint hover:text-text" onClick={() => setShowLog((v) => !v)}>
-                <ScrollText className="size-3.5" />
-              </button>
-            )}
-          </span>
-        )}
+          </div>
+
+          <div role="table" aria-label="Ambientes" className="mt-8">
+            <div role="row" className="grid grid-cols-[minmax(170px,1.15fr)_minmax(150px,1.2fr)_minmax(110px,1fr)_52px_auto] items-center gap-x-4 h-8 border-b border-line text-[12px] text-faint">
+              <span role="columnheader">Nome</span>
+              <span role="columnheader">Origem</span>
+              <span role="columnheader">Rede</span>
+              <span role="columnheader">Notas</span>
+              <span />
+            </div>
+            {envs.map((e) => (
+              <EnvRow key={e.id} env={e} noteCount={notes.filter((n) => n.envId === e.id).length} usage={usage(e.id)} />
+            ))}
+          </div>
+
+          {system && (
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted">
+              <span className="flex items-center gap-2" title={system.dockerError}>
+                <StatusDot status={system.docker ? "running" : "error"} label={system.docker ? "Docker funcionando" : "Docker indisponível"} /> Docker
+                {!system.docker && <span className="text-red">indisponível</span>}
+              </span>
+              <span className="flex items-center gap-2" title={system.vboxError}>
+                <StatusDot status={system.vbox ? "running" : "stopped"} label={system.vbox ? "VirtualBox encontrado" : "VirtualBox não encontrado"} /> VirtualBox
+                {!system.vbox && <span className="text-faint">não encontrado</span>}
+              </span>
+              {system.docker && (
+                <>
+                  <span>{building ? "Construindo a imagem padrão…" : system.polyglot ? "Imagem padrão pronta" : "Imagem padrão não construída"}</span>
+                  <button className="text-link hover:underline disabled:opacity-50" disabled={building} onClick={build}>
+                    {system.polyglot ? "Reconstruir imagem" : "Construir imagem"}
+                  </button>
+                  {buildLog.length > 0 && (
+                    <button className="flex items-center gap-1 text-muted hover:text-text" onClick={() => setShowBuildLog((v) => !v)}>
+                      <ScrollText className="size-3.5" /> {showBuildLog ? "Esconder log" : "Ver log"}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {showBuildLog && buildLog.length > 0 && <LogView lines={buildLog} />}
+        </div>
       </div>
-      {showLog && log.length > 0 && <LogView lines={log} />}
+      {(on > 0 || starting > 0) && (
+        <div className="absolute right-0 bottom-0 flex h-[27px] items-center gap-4 rounded-tl-lg border-t border-l border-line bg-chrome px-3.5 text-[12px] text-muted">
+          {on > 0 && <span>{on === 1 ? "1 ligado" : `${on} ligados`}</span>}
+          {starting > 0 && <span>{starting === 1 ? "1 ligando" : `${starting} ligando`}</span>}
+        </div>
+      )}
+      {creating !== null && (
+        <CreateForm
+          initialName={creating}
+          onClose={() => {
+            setCreating(null);
+            if (params.has("novo")) setParams({}, { replace: true });
+          }}
+          onCreated={() => {
+            setCreating(null);
+            if (params.has("novo")) setParams({}, { replace: true });
+            refreshEnvs();
+          }}
+        />
+      )}
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: "Novo ambiente", icon: <Plus className="size-3.5" />, onClick: () => setCreating("") },
+            {
+              label: system?.polyglot ? "Reconstruir a imagem padrão" : "Construir a imagem padrão",
+              icon: <Hammer className="size-3.5" />,
+              disabled: !system?.docker || building,
+              onClick: build,
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }
@@ -115,53 +176,56 @@ function LogView({ lines }: { lines: string[] }) {
     ref.current?.scrollTo(0, ref.current.scrollHeight);
   }, [lines]);
   return (
-    <pre ref={ref} className="run-output mt-3 max-h-64 overflow-y-auto rounded-md bg-black/40 p-2 text-muted">
+    <pre ref={ref} className="mt-3 max-h-64 overflow-y-auto rounded-lg bg-alt px-3 py-2.5 font-mono text-[12.5px] leading-5 whitespace-pre-wrap text-muted">
       {lines.join("\n")}
     </pre>
   );
 }
 
-function EnvCard({ env, noteCount }: { env: Environment; noteCount: number }) {
-  const { openTerminal } = useData();
+function EnvRow({ env, noteCount, usage }: { env: Environment; noteCount: number; usage: { notes: number; terminals: number } }) {
+  const { openTerminal, setSearchQuery } = useData();
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
   const [logs, setLogs] = useState<string[] | null>(null);
   const [console_, setConsole] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [error, setError] = useState("");
+  const [access, setAccess] = useState(false);
   const busy = !["running", "stopped", "error"].includes(env.status);
 
   useEvent<{ envId: string; line: string }>("env:log", (ev) => {
     if (ev.envId === env.id) setLogs((l) => [...(l ?? []), ev.line].slice(-500));
   });
-
   // abre o log automaticamente enquanto o ambiente é preparado
   useEffect(() => {
-    if (env.status === "provisioning" && logs === null) envApi.logs(env.id).then(setLogs);
+    if (env.status === "provisioning" && logs === null) {
+      setOpen(true);
+      envApi.logs(env.id).then(setLogs);
+    }
   }, [env.status, env.id, logs]);
+  useEffect(() => {
+    if (open && logs === null) envApi.logs(env.id).then(setLogs, () => setLogs([]));
+  }, [open, logs, env.id]);
 
-  const [error, setError] = useState("");
-  const [access, setAccess] = useState(false);
   const remove = async () => {
     const { ok } = await confirmDialog({
-      title: `Excluir o ambiente "${env.name}"?`,
+      title: `Excluir o ambiente ${env.name}?`,
       message: (
         <>
           <p>
             {env.kind === "vbox" ? (
               <>
-                A VM <b>{env.vboxName}</b> continua no VirtualBox: o app só tira a regra de SSH e as pastas compartilhadas que criou nela.
-                O <code>/workspace</code> do ambiente ({env.workspacePath}) é apagado.
+                A VM {env.vboxName} continua no VirtualBox: o app só tira a regra de SSH e as pastas compartilhadas que criou nela. A pasta /workspace
+                do ambiente é apagada.
               </>
+            ) : env.kind === "vm" ? (
+              <>A VM, o disco dela e a pasta /workspace serão apagados.</>
             ) : (
-              <>
-                {env.kind === "vm" ? "A VM e o disco dela serão apagados" : "O container será apagado (com os pacotes instalados nele)"}, assim
-                como o <code>/workspace</code> dele ({env.workspacePath}).
-              </>
-            )}
+              <>O container, os pacotes instalados e a pasta /workspace dele serão apagados.</>
+            )}{" "}
+            Não dá para desfazer.
           </p>
-          {noteCount > 0 && (
-            <p className="mt-2">
-              As {noteCount === 1 ? "1 nota" : `${noteCount} notas`} que rodam nele continuam no cofre e passam a rodar no main.
-            </p>
-          )}
+          {noteCount > 0 && <p>{noteCount === 1 ? "A nota continua no cofre e passa a rodar em main." : `As ${noteCount} notas continuam no cofre e passam a rodar em main.`}</p>}
         </>
       ),
       confirmLabel: "Excluir ambiente",
@@ -175,136 +239,159 @@ function EnvCard({ env, noteCount }: { env: Environment; noteCount: number }) {
     }
   };
 
-  return (
-    <div className="rounded-xl border border-line bg-chrome/40">
-      <div className="flex items-center gap-3 p-4">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-raise text-text">
-          <EnvIcon kind={env.kind} className="size-4.5" />
-        </div>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="font-medium text-text">{env.name}</span>
-            {env.isDefault && <span className="rounded bg-accent/20 px-1.5 text-[10px] font-medium text-link uppercase">padrão</span>}
-            <span className="flex items-center gap-1 text-xs text-muted">
-              <StatusDot status={env.status} /> {STATUS_LABEL[env.status] ?? env.status}
-            </span>
-            {env.keepOn && (
-              <span className="rounded bg-raise px-1.5 text-[10px] text-muted" title="Ligado por aqui: não desliga sozinho">
-                fixado
-              </span>
-            )}
-          </div>
-          <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-faint">
-            <span>
-              {kindLabel(env)} · {env.kind === "vbox" ? `${env.vboxName ?? "?"}${env.vboxOs ? ` (${env.vboxOs})` : ""}` : env.image}
-            </span>
-            {env.kind === "vbox" && env.sshPort ? (
-              <span>
-                ssh {env.sshUser}@127.0.0.1 -p {env.sshPort}
-              </span>
-            ) : null}
-            {env.kind === "vm" && (
-              <span>
-                {env.cpus} vCPU · {env.memoryMb} MB · {env.diskGb} GB
-              </span>
-            )}
-            {env.network && (
-              <span>
-                rede <b className="font-medium text-muted">{env.network}</b>
-                {env.ip && ` · ${env.ip}`}
-                {env.subnet && ` (${env.subnet})`}
-              </span>
-            )}
-            {env.netAdmin && <span>NET_ADMIN</span>}
-            {env.kind === "vm" && env.desktop && <span>XFCE</span>}
-            {env.kind === "vm" && env.sshPort ? <span>ssh lab@127.0.0.1 -p {env.sshPort}</span> : null}
-            <button className="hover:text-link" onClick={() => navigate("/")}>
-              {noteCount} {noteCount === 1 ? "nota" : "notas"}
-            </button>
-          </div>
-          <div className="mt-0.5 flex items-center gap-1 text-xs text-faint" title="Diretório do seu computador montado em /workspace">
-            <HardDrive className="size-3" /> /workspace ← {env.workspacePath}
-          </div>
-          {env.notice && <div className="mt-1 text-xs text-orange">{env.notice}</div>}
-          {(env.error || error) && <div className="mt-1 text-xs text-red">{env.error || error}</div>}
-        </div>
+  const stop = async () => {
+    const u = usageText(usage);
+    if (u) {
+      const { ok } = await confirmDialog({
+        title: `Desligar ${env.name}?`,
+        message: `${u} ${usage.notes + usage.terminals === 1 ? "usa" : "usam"} este ambiente. Ele só volta a ligar quando você rodar um bloco ou clicar em Ligar.`,
+        confirmLabel: "Desligar",
+      });
+      if (!ok) return;
+    }
+    envApi.stop(env.id);
+  };
 
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          {env.status === "running" || env.status === "booting" ? (
-            <Button size="sm" variant="ghost" onClick={() => envApi.stop(env.id)} disabled={busy && env.status !== "booting"}>
-              <Power className="size-3.5" /> Desligar
+  const state = [
+    env.status === "running" ? "ligado" : env.status === "error" ? (env.error ? "com erro" : "erro") : STATUS_LABEL[env.status],
+    env.isDefault ? "padrão" : "",
+    env.keepOn && env.status === "running" ? "fixado por você" : "",
+    env.heldOff && env.status === "stopped" ? "desligado por você" : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const origin = env.kind === "vbox" ? `${env.vboxName ?? "?"}${env.vboxOs ? `, ${env.vboxOs}` : ""}` : env.kind === "vm" ? `${env.cpus} vCPU, ${env.memoryMb} MB` : env.image;
+  const net =
+    env.kind === "container"
+      ? { name: env.network || "bridge", addr: env.ip || "" }
+      : { name: "SSH", addr: env.sshPort ? `${env.sshUser || "lab"}@127.0.0.1:${env.sshPort}` : "" };
+
+  const items: MenuItem[] = [
+    { label: open ? "Esconder detalhes e log" : "Detalhes e log", icon: <ChevronRight className="size-3.5" />, onClick: () => setOpen((o) => !o) },
+    { label: "Terminal", icon: <SquareTerminal className="size-3.5" />, disabled: env.status === "deleting", onClick: () => openTerminal(env.id, "/workspace/notes") },
+    ...(env.kind === "vm"
+      ? ([
+          { label: "Tela da VM", icon: <Monitor className="size-3.5" />, onClick: () => navigate(`/screen/${env.id}`) },
+          ...(!env.desktop
+            ? [
+                {
+                  label: "Instalar interface gráfica",
+                  icon: <MonitorDown className="size-3.5" />,
+                  disabled: env.status !== "running",
+                  onClick: () => envApi.installDesktop(env.id).catch((e) => setError(errorMessage(e))),
+                },
+              ]
+            : []),
+          { label: "Console serial", icon: <ScrollText className="size-3.5" />, onClick: async () => (setOpen(true), setConsole(await envApi.console(env.id))) },
+        ] as MenuItem[])
+      : []),
+    ...(env.kind === "vbox" ? ([{ label: "Acesso SSH (instalar a chave)…", icon: <KeyRound className="size-3.5" />, onClick: () => setAccess(true) }] as MenuItem[]) : []),
+    ...(!env.isDefault ? (["sep", { label: "Excluir ambiente", icon: <Trash2 className="size-3.5" />, danger: true, disabled: env.status === "deleting", onClick: remove }] as MenuItem[]) : []),
+  ];
+
+  return (
+    <div role="row" className="border-b border-line">
+      <div className="grid grid-cols-[minmax(170px,1.15fr)_minmax(150px,1.2fr)_minmax(110px,1fr)_52px_auto] items-center gap-x-4 min-h-[66px] py-3" onDoubleClick={() => setOpen((o) => !o)}>
+        <div role="cell" className="flex min-w-0 items-start gap-3">
+          <EnvIcon kind={env.kind} className="mt-0.5 size-[18px] text-muted" />
+          <div className="min-w-0">
+            <button className="block truncate text-left text-[15px] leading-5 font-medium text-text hover:underline" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+              {env.name}
+            </button>
+            <div className={`mt-0.5 flex items-center gap-1.5 text-[12px] leading-[18px] ${env.status === "error" ? "text-red" : "text-muted"}`}>
+              <StatusDot status={env.status} /> <span className="truncate">{state}</span>
+            </div>
+          </div>
+        </div>
+        <div role="cell" className="min-w-0">
+          <div className="text-[13px] leading-[18px] text-text">{env.kind === "container" ? "Container" : kindLabel(env) === "VirtualBox" ? "VM do VirtualBox" : "VM"}</div>
+          <div className="truncate font-mono text-[12px] leading-[18px] text-faint" title={origin}>
+            {origin}
+          </div>
+        </div>
+        <div role="cell" className="min-w-0">
+          {net.addr || env.kind === "container" ? (
+            <>
+              <div className="text-[13px] leading-[18px] text-text">{net.name}</div>
+              {net.addr && <div className="truncate font-mono text-[12px] leading-[18px] text-faint">{net.addr}</div>}
+            </>
+          ) : (
+            <span className="text-[13px] text-faint">sem rede</span>
+          )}
+        </div>
+        <div role="cell">
+          {noteCount > 0 ? (
+            <button className="text-[13px] text-link hover:underline" title="Ver as notas deste ambiente" onClick={() => (setSearchQuery(""), navigate("/"))}>
+              {noteCount}
+            </button>
+          ) : (
+            <span className="text-[13px] text-faint">0</span>
+          )}
+        </div>
+        <div role="cell" className="flex items-center justify-end gap-1.5">
+          {env.kind === "vbox" ? (
+            <Button onClick={() => envApi.showScreen(env.id).catch((e) => setError(errorMessage(e)))} disabled={env.status === "deleting"} title="Abre a tela na janela do VirtualBox">
+              Tela
+            </Button>
+          ) : env.kind === "vm" ? (
+            <Button onClick={() => navigate(`/screen/${env.id}`)} disabled={env.status === "deleting"}>
+              Tela
             </Button>
           ) : (
-            <Button size="sm" variant="ghost" onClick={() => envApi.start(env.id)} disabled={busy}>
-              <Play className="size-3.5" /> Ligar
+            env.status === "running" && <Button onClick={() => openTerminal(env.id, "/workspace/notes")}>Terminal</Button>
+          )}
+          {env.status === "error" ? (
+            <Button onClick={() => envApi.start(env.id)}>Tentar de novo</Button>
+          ) : env.status === "running" || env.status === "booting" || env.status === "starting" ? (
+            <Button onClick={stop} disabled={busy && env.status !== "booting" && env.status !== "starting"}>
+              Desligar
+            </Button>
+          ) : (
+            <Button onClick={() => envApi.start(env.id)} disabled={busy}>
+              Ligar
             </Button>
           )}
-          {env.kind === "vm" && (
-            <Button size="sm" variant="ghost" onClick={() => navigate(`/screen/${env.id}`)} disabled={env.status === "deleting"} title="Ver a tela da VM (apps gráficos, ex.: Wireshark)">
-              <Monitor className="size-3.5" /> Tela
-            </Button>
-          )}
-          {env.kind === "vbox" && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => envApi.showScreen(env.id).catch((e) => setError(errorMessage(e)))}
-                disabled={env.status === "deleting"}
-                title="Abre a tela da VM na janela do VirtualBox (fechar a janela não desliga a VM)"
-              >
-                <Monitor className="size-3.5" /> Tela
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setAccess(true)} title="Instalar de novo a chave do app na VM (com a senha)">
-                <KeyRound className="size-3.5" /> Acesso
-              </Button>
-            </>
-          )}
-          {env.kind === "vm" && !env.desktop && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => envApi.installDesktop(env.id).catch((e) => setError(errorMessage(e)))}
-              disabled={env.status !== "running"}
-              title={env.status === "running" ? "Instala XFCE com login automático (alguns minutos, ~400 MB)" : "Ligue a VM primeiro"}
-            >
-              <MonitorDown className="size-3.5" /> Interface gráfica
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" onClick={() => openTerminal(env.id, "/workspace/notes")} disabled={env.status === "deleting"}>
-            <SquareTerminal className="size-3.5" /> Terminal
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={async () => setLogs(logs === null ? await envApi.logs(env.id) : null)}
-            title="Log de criação/inicialização"
-          >
-            <ChevronRight className={`size-3.5 transition-transform ${logs !== null ? "rotate-90" : ""}`} /> Log
-          </Button>
-          {!env.isDefault && (
-            <Button size="sm" variant="ghost" onClick={remove} disabled={env.status === "deleting"} title="Excluir ambiente">
-              <Trash2 className="size-3.5" />
-            </Button>
-          )}
+          <button className="ob-icon" title="Mais opções" aria-label={`Mais opções de ${env.name}`} onClick={(e) => setMenu({ x: e.clientX - 230, y: e.clientY + 12 })}>
+            <MoreHorizontal className="size-4" />
+          </button>
         </div>
       </div>
-      {access && <AccessDialog env={env} onClose={() => setAccess(false)} />}
-      {logs !== null && (
-        <div className="border-t border-line px-4 pb-4">
-          {logs.length ? <LogView lines={logs} /> : <p className="pt-3 text-xs text-faint">Sem log nesta sessão do app.</p>}
-          {env.kind === "vm" && (
-            <button
-              className="mt-2 text-xs text-faint hover:text-text"
-              onClick={async () => setConsole(console_ === null ? await envApi.console(env.id) : null)}
-            >
-              {console_ === null ? "Ver console serial da VM" : "Esconder console"}
-            </button>
-          )}
+      {(env.error || error) && <p className="-mt-1 pb-3 pl-[30px] text-[13px] leading-[19px] text-red">{env.error || error}</p>}
+      {env.notice && <p className="-mt-1 pb-3 pl-[30px] text-[13px] leading-[19px] text-orange">{env.notice}</p>}
+      {open && (
+        <div className="pb-4 pl-[30px]">
+          <dl className="grid grid-cols-[90px_1fr] gap-x-0 gap-y-2 text-[13px] leading-[18px]">
+            <dt className="text-muted">Pasta</dt>
+            <dd className="truncate font-mono text-[12.5px] text-text" title="Pasta do seu computador montada em /workspace">
+              {env.workspacePath}
+            </dd>
+            {env.netAdmin && (
+              <>
+                <dt className="text-muted">Permissões</dt>
+                <dd className="text-text">Pode configurar a rede (NET_ADMIN)</dd>
+              </>
+            )}
+            {env.subnet && (
+              <>
+                <dt className="text-muted">Sub-rede</dt>
+                <dd className="font-mono text-[12.5px] text-text">{env.subnet}</dd>
+              </>
+            )}
+            <dt className="text-muted">Em uso por</dt>
+            <dd className="text-text">{usageText(usage) || "ninguém agora"}</dd>
+            {env.dir && (
+              <>
+                <dt className="text-muted">Arquivos</dt>
+                <dd className="truncate font-mono text-[12.5px] text-text">{env.dir}</dd>
+              </>
+            )}
+          </dl>
+          {logs && logs.length > 0 ? <LogView lines={logs} /> : <p className="mt-3 text-[12px] text-muted">Sem log nesta sessão do app.</p>}
           {console_ !== null && <LogView lines={console_.split("\n")} />}
-          {env.dir && <p className="mt-2 text-xs text-faint">Arquivos da VM: {env.dir}</p>}
         </div>
       )}
+      {access && <AccessDialog env={env} onClose={() => setAccess(false)} />}
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}
     </div>
   );
 }
@@ -334,8 +421,8 @@ function AccessDialog({ env, onClose }: { env: Environment; onClose: () => void 
   const [error, setError] = useState("");
   return (
     <Modal title={`Acesso SSH a ${env.vboxName ?? env.name}`} onClose={onClose}>
-      <div className="flex flex-col gap-3 p-4 text-sm">
-        <p className="text-muted">
+      <div className="flex flex-col gap-3 px-6 pt-2 pb-5 text-[13px]">
+        <p className="text-[14px] leading-[21px] text-muted">
           O app entra na VM por SSH com a própria chave. Informe a senha do usuário para instalar a chave de novo (ela não é guardada).
         </p>
         <Field label="Usuário da VM">
@@ -344,13 +431,16 @@ function AccessDialog({ env, onClose }: { env: Environment; onClose: () => void 
         <Field label="Senha">
           <input className={inputClass} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
         </Field>
-        <label className="flex items-center gap-2 text-text">
-          <input type="checkbox" checked={sudo} onChange={(e) => setSudo(e.target.checked)} className="accent-accent" />
-          Liberar sudo sem senha para esse usuário (para montar o cofre e instalar pacotes pelas notas)
-        </label>
+        <div className="flex items-center gap-6 pt-1">
+          <div className="flex-1">
+            <div className="text-[13px] text-text">Liberar sudo sem senha</div>
+            <div className="text-[12px] text-muted">Para montar o cofre e instalar pacotes pelas notas.</div>
+          </div>
+          <Toggle checked={sudo} onChange={setSudo} label="Liberar sudo sem senha" />
+        </div>
         {error && <p className="text-red">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button onClick={onClose}>
             Cancelar
           </Button>
           <Button
@@ -371,9 +461,9 @@ function AccessDialog({ env, onClose }: { env: Environment; onClose: () => void 
   );
 }
 
-function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+function CreateForm({ initialName, onClose, onCreated }: { initialName: string; onClose: () => void; onCreated: () => void }) {
   const { system, envs } = useData();
-  const [req, setReq] = useState<CreateEnvRequest>(DEFAULT_REQ);
+  const [req, setReq] = useState<CreateEnvRequest>({ ...DEFAULT_REQ, name: initialName, kind: system && !system.docker && system.vbox ? "vbox" : "container" });
   const [presets, setPresets] = useState<ImagePreset[]>([]);
   const [vms, setVms] = useState<VBoxVM[] | null>(null);
   const [error, setError] = useState("");
@@ -390,6 +480,7 @@ function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: ()
   const set = <K extends keyof CreateEnvRequest>(k: K, v: CreateEnvRequest[K]) => setReq((r) => ({ ...r, [k]: v }));
   const usedBy = (uuid: string) => envs.find((e) => e.kind === "vbox" && e.image === uuid)?.name;
   const vm = vms?.find((v) => v.uuid === req.vboxUuid);
+  const nameTaken = envs.some((e) => e.name.toLowerCase() === req.name.trim().toLowerCase());
 
   // redes já usadas, para sugerir
   const networks = [...new Set(envs.filter((e) => e.kind === "container" && e.network).map((e) => e.network))];
@@ -407,113 +498,110 @@ function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: ()
     }
   };
 
-  const tab = (kind: CreateEnvRequest["kind"], label: string, disabled: boolean) => (
-    <button
-      onClick={() => set("kind", kind)}
-      disabled={disabled}
-      className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm disabled:opacity-40 ${req.kind === kind ? "bg-raise text-white" : "text-muted hover:text-text"}`}
-    >
-      <EnvIcon kind={kind} /> {label}
-    </button>
-  );
-
   const canSubmit =
-    !!req.name.trim() && (req.kind === "container" || (!!req.vboxUuid && !!req.sshUser.trim() && !usedBy(req.vboxUuid) && !vm?.windows));
+    !!req.name.trim() && !nameTaken && (req.kind === "container" || (!!req.vboxUuid && !!req.sshUser.trim() && !usedBy(req.vboxUuid) && !vm?.windows));
+  const wide = `${inputClass} w-full`;
 
   return (
-    <div className="mt-6 rounded-xl border border-accent/30 bg-chrome/60 p-5">
-      <div className="flex items-center gap-1">
-        {tab("container", "Container", !system?.docker)}
-        {tab("vbox", "VM do VirtualBox", !system?.vbox)}
-      </div>
-
-      {req.kind === "container" ? (
-        <div className="mt-4 grid grid-cols-2 gap-4">
-          <Field label="Nome">
-            <input autoFocus className={inputClass} value={req.name} onChange={(e) => set("name", e.target.value)} placeholder="ex.: python-estudos" />
-          </Field>
-          <Field label="Imagem" hint={presets.find((p) => p.image === req.image)?.description ?? "Qualquer imagem do Docker Hub ou local"}>
-            <input className={inputClass} list="image-presets" value={req.image} onChange={(e) => set("image", e.target.value)} />
-            <datalist id="image-presets">
-              {presets.map((p) => (
-                <option key={p.image} value={p.image}>
-                  {p.description}
-                </option>
-              ))}
-            </datalist>
-          </Field>
-          <Field label="Rede Docker (opcional)" hint="Containers na mesma rede se acessam pelo nome do ambiente.">
-            <input className={inputClass} list="networks" value={req.network} onChange={(e) => set("network", e.target.value)} placeholder="ex.: cluster" />
-            <datalist id="networks">
-              {networks.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
-          </Field>
-          <label className="flex items-center gap-2 self-end pb-1.5 text-sm text-text">
-            <input type="checkbox" checked={req.netAdmin} onChange={(e) => set("netAdmin", e.target.checked)} className="accent-accent" />
-            Permitir configurar rede (CAP_NET_ADMIN e NET_RAW: iptables, tc, tcpdump)
-          </label>
+    <Modal
+      title="Novo ambiente"
+      onClose={onClose}
+      size="lg"
+      footer={
+        <>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button variant="primary" onClick={submit} disabled={saving || !canSubmit}>
+            {saving ? "Criando…" : "Criar ambiente"}
+          </Button>
+        </>
+      }
+    >
+      <div className="px-6 pt-3">
+        <Segmented
+          value={req.kind}
+          onChange={(k) => set("kind", k)}
+          options={[
+            { value: "container", label: "Container", icon: <EnvIcon kind="container" />, disabled: !system?.docker, title: system?.docker ? undefined : "Docker não está disponível" },
+            { value: "vbox", label: "VM do VirtualBox", icon: <EnvIcon kind="vbox" />, disabled: !system?.vbox, title: system?.vbox ? undefined : "VirtualBox não encontrado" },
+          ]}
+        />
+        <div className="mt-3.5">
+          {req.kind === "container" ? (
+            <>
+              <FormRow label="Nome" hint={nameTaken ? <span className="text-red">Já existe um ambiente chamado {req.name.trim()}. Escolha outro nome.</span> : "É o que você escreve em env: nas notas."}>
+                <input autoFocus aria-invalid={nameTaken} className={wide} value={req.name} onChange={(e) => set("name", e.target.value)} placeholder="python-estudos" />
+              </FormRow>
+              <FormRow label="Imagem" hint={presets.find((p) => p.image === req.image)?.description ?? "A padrão tem todas as linguagens do app. Aceita qualquer imagem do Docker Hub."}>
+                <input className={`${wide} font-mono`} list="image-presets" value={req.image} onChange={(e) => set("image", e.target.value)} />
+                <datalist id="image-presets">
+                  {presets.map((p) => (
+                    <option key={p.image} value={p.image}>
+                      {p.description}
+                    </option>
+                  ))}
+                </datalist>
+              </FormRow>
+              <FormRow label="Rede Docker" hint="Opcional. Containers na mesma rede se acessam pelo nome.">
+                <input className={wide} list="networks" value={req.network} onChange={(e) => set("network", e.target.value)} placeholder="cluster" />
+                <datalist id="networks">
+                  {networks.map((n) => (
+                    <option key={n} value={n} />
+                  ))}
+                </datalist>
+              </FormRow>
+              <FormRow label="Pode configurar a rede" hint="Para usar iptables, tc e tcpdump.">
+                <Toggle checked={req.netAdmin} onChange={(v) => set("netAdmin", v)} label="Pode configurar a rede" />
+              </FormRow>
+              {req.image === DEFAULT_REQ.image && system && !system.polyglot && (
+                <p className="pb-2 text-[12px] leading-[17px] text-orange">
+                  A imagem padrão ainda não existe: ela será construída ao criar o ambiente (alguns minutos, cerca de 3 GB, só na primeira vez).
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <FormRow label="VM" hint="O app usa as VMs que você já tem. Ele não cria nem apaga VMs.">
+                <select
+                  className={wide}
+                  value={req.vboxUuid}
+                  onChange={(e) => {
+                    const v = vms?.find((x) => x.uuid === e.target.value);
+                    setReq((r) => ({ ...r, vboxUuid: e.target.value, name: r.name || (v?.name ?? "") }));
+                  }}
+                  aria-label="VM do VirtualBox"
+                >
+                  <option value="">{vms ? "Escolha…" : "Carregando…"}</option>
+                  {vms?.map((v) => (
+                    <option key={v.uuid} value={v.uuid} disabled={!!usedBy(v.uuid)}>
+                      {v.name} · {v.os}
+                      {usedBy(v.uuid) ? ` (já é o ambiente ${usedBy(v.uuid)})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </FormRow>
+              <FormRow label="Nome" hint={nameTaken ? <span className="text-red">Já existe um ambiente chamado {req.name.trim()}. Escolha outro nome.</span> : "É o que você escreve em env: nas notas."}>
+                <input aria-invalid={nameTaken} className={wide} value={req.name} onChange={(e) => set("name", e.target.value)} placeholder="ubuntu" />
+              </FormRow>
+              <FormRow label="Usuário da VM">
+                <input className={wide} value={req.sshUser} onChange={(e) => set("sshUser", e.target.value)} placeholder="lab" />
+              </FormRow>
+              <FormRow label="Senha" hint="Usada uma vez para instalar a chave do app. Não fica guardada. Vazio: a chave já está lá.">
+                <input className={wide} type="password" value={req.sshPassword} onChange={(e) => set("sshPassword", e.target.value)} />
+              </FormRow>
+              <FormRow label="Liberar sudo sem senha" hint="Para montar o cofre e instalar pacotes pelas notas.">
+                <Toggle checked={req.sudoNoPass} onChange={(v) => set("sudoNoPass", v)} label="Liberar sudo sem senha" />
+              </FormRow>
+              <p className="border-t border-line pt-3 pb-1 text-[12px] leading-[17px] text-muted">
+                A VM precisa do servidor SSH (openssh-server) e do módulo vboxsf. O app liga a VM sem janela, encaminha uma porta para o SSH dela e
+                compartilha o cofre em /workspace/notes.
+                {vm && !vm.nat && <span className="mt-1 block text-orange">A primeira placa de rede desta VM não é NAT: o app vai usar o IP informado pelos Guest Additions.</span>}
+                {vm?.windows && <span className="mt-1 block text-orange">VMs Windows ainda não são suportadas para rodar notas.</span>}
+              </p>
+            </>
+          )}
+          {error && <p className="pt-2 text-[13px] text-red">{error}</p>}
         </div>
-      ) : (
-        <div className="mt-4 grid grid-cols-2 gap-4">
-          <Field label="VM do VirtualBox" hint="O app usa as VMs que já existem no VirtualBox; ele não cria nem apaga VMs.">
-            <select
-              className={inputClass}
-              value={req.vboxUuid}
-              onChange={(e) => {
-                const v = vms?.find((x) => x.uuid === e.target.value);
-                setReq((r) => ({ ...r, vboxUuid: e.target.value, name: r.name || (v?.name ?? "") }));
-              }}
-            >
-              <option value="">{vms ? "Escolha…" : "Carregando…"}</option>
-              {vms?.map((v) => (
-                <option key={v.uuid} value={v.uuid} disabled={!!usedBy(v.uuid)}>
-                  {v.name} · {v.os} · {v.state}
-                  {usedBy(v.uuid) ? ` (já é o ambiente ${usedBy(v.uuid)})` : ""}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Nome do ambiente" hint="É o que vai no env: das notas.">
-            <input className={inputClass} value={req.name} onChange={(e) => set("name", e.target.value)} placeholder="ex.: ubuntu" />
-          </Field>
-          <Field label="Usuário da VM" hint="O app entra por SSH com esse usuário.">
-            <input className={inputClass} value={req.sshUser} onChange={(e) => set("sshUser", e.target.value)} placeholder="ex.: rafael" />
-          </Field>
-          <Field label="Senha" hint="Só para instalar a chave do app na VM (não é guardada). Vazio: a chave já está lá.">
-            <input className={inputClass} type="password" value={req.sshPassword} onChange={(e) => set("sshPassword", e.target.value)} />
-          </Field>
-          <label className="col-span-2 flex items-center gap-2 text-sm text-text">
-            <input type="checkbox" checked={req.sudoNoPass} onChange={(e) => set("sudoNoPass", e.target.checked)} className="accent-accent" />
-            Liberar sudo sem senha para esse usuário (o app precisa para montar o cofre e instalar pacotes pelas notas)
-          </label>
-          <div className="col-span-2 rounded-md bg-bg/60 p-3 text-xs leading-relaxed text-muted">
-            O app liga a VM sem janela (a tela abre pelo botão <b>Tela</b>, na janela do VirtualBox), encaminha uma porta do seu computador
-            para o SSH dela (regra <code>notes-lab-ssh</code> na placa NAT) e compartilha o cofre e o workspace como pastas do VirtualBox,
-            montadas em <code>/workspace/notes</code> e <code>/workspace</code>. A VM precisa do servidor SSH (<code>openssh-server</code>) e do
-            módulo <code>vboxsf</code> (já vem no kernel Linux recente; se não, instale os Guest Additions).
-            {vm && !vm.nat && <span className="mt-1 block text-orange">A primeira placa de rede desta VM não é NAT: o app vai usar o IP informado pelos Guest Additions.</span>}
-            {vm?.windows && <span className="mt-1 block text-orange">VMs Windows ainda não são suportadas para rodar notas.</span>}
-          </div>
-        </div>
-      )}
-
-      {req.kind === "container" && req.image === DEFAULT_REQ.image && system && !system.polyglot && (
-        <p className="mt-3 text-xs text-orange/80">
-          A imagem padrão ainda não existe: ela será construída ao criar o ambiente (alguns minutos, ~3 GB, só na primeira vez).
-        </p>
-      )}
-      {error && <p className="mt-3 text-sm text-red">{error}</p>}
-
-      <div className="mt-5 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button variant="primary" onClick={submit} disabled={saving || !canSubmit}>
-          {saving ? "Criando…" : "Criar ambiente"}
-        </Button>
       </div>
-    </div>
+    </Modal>
   );
 }
