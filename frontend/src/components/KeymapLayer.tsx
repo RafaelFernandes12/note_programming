@@ -1,4 +1,4 @@
-import { CornerDownLeft, FilePlus2, Keyboard, RotateCcw, Search } from "lucide-react";
+import { CornerDownLeft, FilePlus2, Keyboard, RotateCcw, Search, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMatch, useNavigate } from "react-router";
 import { errorMessage, notesApi } from "../lib/api";
@@ -11,7 +11,7 @@ import { FORMAT, runFormat } from "../lib/mdFormat";
 import { EditorView } from "@codemirror/view";
 import { useTabs } from "../lib/tabs";
 import type { NoteSummary } from "../lib/types";
-import { Button, Modal } from "./ui";
+import { Button, EnvIcon, StatusDot } from "./ui";
 
 export type OpenMode = "same" | "tab" | "beside";
 
@@ -194,7 +194,7 @@ export default function KeymapLayer() {
   return (
     <>
       {error && (
-        <div className="fixed right-4 bottom-4 z-50 rounded-lg bg-red/20 px-3 py-2 text-sm text-red" onClick={() => setError("")}>
+        <div role="alert" className="fixed right-4 bottom-4 z-50 rounded-lg bg-red-soft px-3.5 py-2.5 text-[13px] text-red" onClick={() => setError("")}>
           {error}
         </div>
       )}
@@ -284,6 +284,51 @@ function useListNav(count: number) {
   return { sel, setSel, onKey };
 }
 
+/** Janela por cima, no alto (abrir nota, comandos): campo grande, lista e dicas de teclado. */
+function Popup({ onClose, children, hints, label }: { onClose: () => void; children: React.ReactNode; hints: [string, string][]; label: string }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="nl-modal fixed inset-0 z-50 flex flex-col items-center bg-veil px-6 pt-[90px] pb-6" onMouseDown={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        className="flex max-h-full w-full max-w-[700px] flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl shadow-black/50"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        {children}
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-line px-4 py-2.5 text-[12px] leading-[18px]">
+          {hints.map(([k, t]) => (
+            <span key={k} className="text-faint">
+              <b className="font-semibold text-muted">{k}</b> {t}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PopupInput(p: { value: string; onChange: (v: string) => void; onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void; placeholder: string; label: string }) {
+  return (
+    <div className="flex h-12 shrink-0 items-center border-b border-line px-[18px]">
+      <input
+        autoFocus
+        value={p.value}
+        onChange={(e) => p.onChange(e.target.value)}
+        onKeyDown={p.onKeyDown}
+        placeholder={p.placeholder}
+        aria-label={p.label}
+        className="h-full w-full bg-transparent text-[16px] leading-6 text-text caret-accent outline-none placeholder:text-faint"
+      />
+    </div>
+  );
+}
+
 function QuickSwitcher({
   recent,
   onClose,
@@ -330,79 +375,89 @@ function QuickSwitcher({
   };
 
   return (
-    <Modal title="Abrir nota" onClose={onClose} top>
-      <div className="p-3">
-        <div className="flex items-center gap-2 rounded-md border border-line-strong bg-bg px-2">
-          <Search className="size-4 text-faint" />
-          <input
-            autoFocus
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              nav.onKey(e);
-              if (e.key === "Enter") {
-                e.preventDefault();
-                pick(e.shiftKey ? "beside" : e.ctrlKey || e.metaKey ? "tab" : "same");
-              }
-            }}
-            placeholder="Título ou caminho… (#tag filtra)"
-            className="h-9 w-full bg-transparent text-sm text-text outline-none placeholder:text-faint"
-          />
-        </div>
-        <div className="mt-2 max-h-[55vh] overflow-y-auto">
-          {list.map((n, i) => (
+    <Popup
+      label="Abrir nota"
+      onClose={onClose}
+      hints={[
+        ["↑↓", "navegar"],
+        ["Enter", "abrir"],
+        ["Ctrl Enter", "em nova aba"],
+        ["Shift Enter", "ao lado"],
+        ["Esc", "fechar"],
+      ]}
+    >
+      <PopupInput
+        value={q}
+        onChange={setQ}
+        label="Título ou caminho da nota"
+        placeholder="Título ou caminho… (#tag filtra)"
+        onKeyDown={(e) => {
+          nav.onKey(e);
+          if (e.key === "Enter") {
+            e.preventDefault();
+            pick(e.shiftKey ? "beside" : e.ctrlKey || e.metaKey ? "tab" : "same");
+          }
+        }}
+      />
+      <div role="listbox" className="min-h-0 overflow-y-auto p-2" style={{ maxHeight: "min(60vh, 520px)" }}>
+        {list.map((n, i) => {
+          const env = envById.get(n.envId);
+          const folder = n.path.includes("/") ? n.path.slice(0, n.path.lastIndexOf("/")) : "";
+          return (
             <div
               key={n.id}
+              role="option"
+              aria-selected={i === nav.sel}
               ref={i === nav.sel ? itemRef : undefined}
               onMouseEnter={() => nav.setSel(i)}
               onClick={(e) => onOpen(n.id, e.ctrlKey ? "tab" : e.shiftKey ? "beside" : "same")}
-              className={`cursor-pointer rounded px-2 py-1.5 ${i === nav.sel ? "bg-accent/20" : ""}`}
+              className={`flex h-[46px] cursor-pointer items-center gap-3 rounded px-3 ${i === nav.sel ? "bg-hover" : ""}`}
             >
-              <div className="flex items-center gap-2">
-                <span className="truncate text-sm text-text">{n.title}</span>
-                {n.tags.slice(0, 4).map((t) => (
-                  <span key={t} className="tag-chip text-[10px]">
-                    #{t}
-                  </span>
-                ))}
+              <div className="flex min-w-0 flex-1 flex-col gap-px">
+                <span className="truncate text-[15px] leading-5 text-text">{n.title}</span>
+                {folder && <span className="truncate text-[12px] leading-[18px] text-faint">{folder}</span>}
               </div>
-              <div className="truncate text-[11px] text-faint">
-                {envById.get(n.envId)?.name} · {n.path}
-              </div>
+              {n.tags[0] && <span className="shrink-0 text-[12px] text-link">#{n.tags[0]}</span>}
+              <span className="flex w-28 shrink-0 items-center gap-[7px]">
+                {env && <EnvIcon kind={env.kind} className="size-3.5 text-muted" />}
+                <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{env?.name ?? n.envName}</span>
+                {env && <StatusDot status={env.status} />}
+              </span>
             </div>
-          ))}
-          {canCreate && (
-            <div
-              ref={nav.sel === list.length ? itemRef : undefined}
-              onMouseEnter={() => nav.setSel(list.length)}
-              onClick={() => onCreate(q.trim(), "same")}
-              className={`flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm text-link ${nav.sel === list.length ? "bg-accent/20" : ""}`}
-            >
-              <FilePlus2 className="size-4" /> Criar a nota “{q.trim()}”
-            </div>
-          )}
-          {total === 0 && <p className="px-2 py-3 text-sm text-faint">Nada encontrado.</p>}
-        </div>
+          );
+        })}
+        {canCreate && (
+          <div
+            role="option"
+            aria-selected={nav.sel === list.length}
+            ref={nav.sel === list.length ? itemRef : undefined}
+            onMouseEnter={() => nav.setSel(list.length)}
+            onClick={() => onCreate(q.trim(), "same")}
+            className={`flex h-[38px] cursor-pointer items-center gap-2.5 rounded px-3 text-[15px] text-text ${nav.sel === list.length ? "bg-hover" : ""}`}
+          >
+            <Plus className="size-4 text-muted" /> Criar a nota <b className="font-semibold">{q.trim()}</b>
+          </div>
+        )}
+        {total === 0 && <p className="px-3 py-2 text-[13px] text-muted">Nada encontrado.</p>}
       </div>
-      <div className="flex gap-4 border-t border-line px-4 py-2 text-[11px] text-faint">
-        <span>
-          <CornerDownLeft className="inline size-3" /> abrir
-        </span>
-        <span>Ctrl+Enter nova aba</span>
-        <span>Shift+Enter ao lado</span>
-        <span>↑↓ ou Ctrl+J/K navegar</span>
-      </div>
-    </Modal>
+    </Popup>
   );
 }
 
+/** Teclas de um atalho, uma por pastilha ("Ctrl" "Shift" "P"). */
 function Keys({ keys }: { keys: string[] }) {
   return (
-    <span className="flex shrink-0 gap-1">
-      {keys.map((k) => (
-        <kbd key={k} className="rounded border border-line-strong bg-raise px-1.5 py-0.5 font-sans text-[10px] text-text">
-          {formatCombo(k)}
-        </kbd>
+    <span className="flex shrink-0 gap-3">
+      {keys.slice(0, 1).map((k) => (
+        <span key={k} className="flex gap-1">
+          {formatCombo(k)
+            .split(" ")
+            .map((part, i) => (
+              <kbd key={i} className="flex h-5 items-center rounded bg-raise px-1.5 font-sans text-[12px] leading-4 text-muted">
+                {part}
+              </kbd>
+            ))}
+        </span>
       ))}
     </span>
   );
@@ -419,36 +474,49 @@ function CommandPalette({ keysOf, onClose, onRun }: { keysOf: (c: CommandDef) =>
     [q],
   );
   const nav = useListNav(list.length);
+  const itemRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    itemRef.current?.scrollIntoView({ block: "nearest" });
+  }, [nav.sel]);
   return (
-    <Modal title="Comandos" onClose={onClose} top>
-      <div className="p-3">
-        <input
-          autoFocus
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            nav.onKey(e);
-            if (e.key === "Enter" && list[nav.sel]) onRun(list[nav.sel].id);
-          }}
-          placeholder="Digite um comando…"
-          className="h-9 w-full rounded-md border border-line-strong bg-bg px-2 text-sm text-text outline-none placeholder:text-faint"
-        />
-        <div className="mt-2 max-h-[55vh] overflow-y-auto">
-          {list.map((c, i) => (
-            <div
-              key={c.id}
-              onMouseEnter={() => nav.setSel(i)}
-              onClick={() => onRun(c.id)}
-              className={`flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm ${i === nav.sel ? "bg-accent/20 text-text" : "text-text"}`}
-            >
-              <span className="w-20 shrink-0 text-[11px] text-faint">{c.group}</span>
-              <span className="min-w-0 flex-1 truncate">{c.label}</span>
-              <Keys keys={keysOf(c)} />
-            </div>
-          ))}
-        </div>
+    <Popup
+      label="Paleta de comandos"
+      onClose={onClose}
+      hints={[
+        ["↑↓", "navegar"],
+        ["Enter", "usar"],
+        ["Esc", "fechar"],
+      ]}
+    >
+      <PopupInput
+        value={q}
+        onChange={setQ}
+        label="Comando"
+        placeholder="Digite um comando…"
+        onKeyDown={(e) => {
+          nav.onKey(e);
+          if (e.key === "Enter" && list[nav.sel]) onRun(list[nav.sel].id);
+        }}
+      />
+      <div role="listbox" className="min-h-0 overflow-y-auto p-2" style={{ maxHeight: "min(60vh, 520px)" }}>
+        {list.map((c, i) => (
+          <div
+            key={c.id}
+            role="option"
+            aria-selected={i === nav.sel}
+            ref={i === nav.sel ? itemRef : undefined}
+            onMouseEnter={() => nav.setSel(i)}
+            onClick={() => onRun(c.id)}
+            className={`flex h-9 cursor-pointer items-center gap-1.5 rounded px-3 ${i === nav.sel ? "bg-hover" : ""}`}
+          >
+            <span className="min-w-0 flex-1 truncate text-[15px] leading-5 text-text">{c.label}</span>
+            <span className="pr-2 text-[12px] text-faint">{c.group}</span>
+            <Keys keys={keysOf(c)} />
+          </div>
+        ))}
+        {list.length === 0 && <p className="px-3 py-2 text-[13px] text-muted">Nenhum comando.</p>}
       </div>
-    </Modal>
+    </Popup>
   );
 }
 
@@ -466,8 +534,18 @@ function ShortcutSettings({
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const owner = (combo: string, except: string) => COMMANDS.find((c) => c.id !== except && keysOf(c).includes(combo));
+  const [filter, setFilter] = useState("");
+  const [group, setGroup] = useState<string>("");
+  const body = useRef<HTMLDivElement>(null);
+  // os de formatação só valem dentro do texto: não brigam com os do app
+  const owner = (combo: string, except: string) => {
+    const me = COMMANDS.find((c) => c.id === except);
+    return COMMANDS.find((c) => c.id !== except && keysOf(c).includes(combo) && (c.group === "Formatação") === (me?.group === "Formatação"));
+  };
+  const keysOfRef = useRef(keysOf);
+  keysOfRef.current = keysOf;
 
+  // gravando: a próxima combinação vira um atalho a mais do comando
   useEffect(() => {
     recording.current = editing !== null;
     if (!editing) return;
@@ -475,13 +553,11 @@ function ShortcutSettings({
       e.preventDefault();
       e.stopPropagation();
       if (e.key === "Escape") return setEditing(null);
-      if (e.key === "Backspace" && !e.ctrlKey && !e.altKey) {
-        setKeys(editing, []);
-        return setEditing(null);
-      }
       const combo = comboFromEvent(e);
       if (!combo) return;
-      setKeys(editing, [combo]);
+      const cmd = COMMANDS.find((c) => c.id === editing);
+      const cur = cmd ? keysOfRef.current(cmd) : [];
+      setKeys(editing, cur.includes(combo) ? cur : [...cur, combo]);
       setEditing(null);
     };
     window.addEventListener("keydown", onKey, true);
@@ -491,58 +567,107 @@ function ShortcutSettings({
     };
   }, [editing, recording, setKeys]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !recording.current && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, recording]);
+
   const groups = [...new Set(COMMANDS.map((c) => c.group))];
+  const f = filter.trim().toLowerCase();
+  const visible = (c: CommandDef) => !f || c.label.toLowerCase().includes(f) || keysOf(c).some((k) => formatCombo(k).toLowerCase().includes(f));
+  const goTo = (g: string) => {
+    setGroup(g);
+    body.current?.querySelector(`[data-group="${g}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+
   return (
-    <Modal
-      wide
-      title={
-        <span className="flex items-center gap-2">
-          <Keyboard className="size-4" /> Atalhos de teclado
-        </span>
-      }
-      onClose={() => (editing ? setEditing(null) : onClose())}
-      footer={
-        <>
-          <span className="mr-auto self-center text-xs text-faint">
-            Ctrl+1…9 vai para a aba N. Na árvore: ↑↓ navegam, → abre pasta, ← fecha/volta, Enter abre (Ctrl+Enter nova aba).
-          </span>
-          <Button variant="ghost" onClick={() => reset()}>
-            <RotateCcw className="size-3.5" /> Restaurar todos
-          </Button>
-        </>
-      }
-    >
-      <div className="grid grid-cols-2 gap-x-8 p-4">
-        {groups.map((g) => (
-          <section key={g} className="mb-4">
-            <h3 className="mb-1 text-xs font-medium tracking-wide text-faint uppercase">{g}</h3>
-            {COMMANDS.filter((c) => c.group === g).map((c) => {
-              const keys = keysOf(c);
-              const conflict = keys.map((k) => owner(k, c.id)).find(Boolean);
+    <div className="nl-modal fixed inset-0 z-50 flex flex-col items-center bg-veil px-6 pt-[100px] pb-6" onMouseDown={() => (editing ? setEditing(null) : onClose())}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Atalhos de teclado"
+        className="flex h-[700px] max-h-full w-full max-w-[960px] overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl shadow-black/50"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <nav className="flex w-[210px] shrink-0 flex-col gap-0.5 border-r border-line bg-chrome px-2.5 py-5" aria-label="Grupos de atalhos">
+          <p className="px-2.5 pb-2 text-[12px] leading-[18px] font-semibold text-faint">Atalhos</p>
+          {groups.map((g) => (
+            <button
+              key={g}
+              onClick={() => goTo(g)}
+              className={`flex h-[30px] items-center rounded px-2.5 text-left text-[13px] ${group === g ? "bg-hover text-text" : "text-muted hover:bg-hover hover:text-text"}`}
+            >
+              {g}
+            </button>
+          ))}
+        </nav>
+        <div className="flex min-w-0 flex-1 flex-col pt-3.5 pr-4 pl-8">
+          <div className="flex h-10 shrink-0 items-center gap-2">
+            <label className="flex h-[30px] w-[260px] items-center gap-1.5 rounded-[5px] border border-line-strong bg-raise px-2 focus-within:border-accent">
+              <Search className="size-3.5 shrink-0 text-muted" />
+              <input
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder="Filtrar atalhos"
+                aria-label="Filtrar atalhos"
+                className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-faint"
+              />
+            </label>
+            <span className="flex-1" />
+            <Button onClick={() => reset()}>Restaurar todos</Button>
+            <button className="ob-icon" onClick={onClose} aria-label="Fechar">
+              <X className="size-4" />
+            </button>
+          </div>
+          <p className="shrink-0 pt-2.5 pb-[18px] text-[13px] leading-[18px] text-faint">
+            Clique no + e aperte as teclas novas. Esc cancela. Ctrl+1…9 vai para a aba N; na árvore, as setas navegam e Enter abre.
+          </p>
+          <div ref={body} className="min-h-0 flex-1 overflow-y-auto pr-4 pb-6" style={{ scrollbarWidth: "thin" }}>
+            {groups.map((g) => {
+              const cmds = COMMANDS.filter((c) => c.group === g && visible(c));
+              if (!cmds.length) return null;
               return (
-                <div key={c.id} className="flex items-center gap-2 border-b border-line/60 py-1.5 text-sm">
-                  <span className="min-w-0 flex-1 truncate text-text" title={c.label}>
-                    {c.label}
-                    {conflict && <span className="ml-1 text-[10px] text-orange">(também em “{conflict.label}”)</span>}
-                  </span>
-                  {editing === c.id ? (
-                    <span className="animate-pulse rounded bg-accent/20 px-2 py-0.5 text-xs text-link">aperte as teclas… (Esc cancela, ⌫ remove)</span>
-                  ) : (
-                    <button onClick={() => setEditing(c.id)} title="Clique para mudar" className="rounded px-1 hover:bg-raise">
-                      {keys.length ? <Keys keys={keys} /> : <span className="text-xs text-faint">sem atalho</span>}
-                    </button>
-                  )}
-                  {keys.join() !== c.keys.join() && (
-                    <button onClick={() => reset(c.id)} title="Restaurar o padrão" className="rounded p-1 text-faint hover:bg-raise hover:text-text">
-                      <RotateCcw className="size-3" />
-                    </button>
-                  )}
-                </div>
+                <section key={g} data-group={g} className="flex flex-col pb-[18px]">
+                  <h3 className="pb-2 text-[15px] leading-5 font-semibold text-text">{g}</h3>
+                  {cmds.map((c) => {
+                    const keys = keysOf(c);
+                    const conflict = keys.map((k) => owner(k, c.id)).find(Boolean);
+                    return (
+                      <div key={c.id} className="flex min-h-[38px] items-center gap-2 border-t border-line py-1">
+                        <span className="min-w-0 flex-1 text-[14px] leading-[18px] text-text">
+                          {c.label}
+                          {conflict && <span className="ml-2 text-[12px] text-orange">também em “{conflict.label}”</span>}
+                        </span>
+                        {keys.map((k) => (
+                          <span key={k} className="flex h-[22px] shrink-0 items-center gap-[5px] rounded bg-raise pr-1 pl-2 text-[12px] text-muted">
+                            {formatCombo(k)}
+                            <button onClick={() => setKeys(c.id, keys.filter((x) => x !== k))} className="flex size-4 items-center justify-center rounded hover:bg-hover hover:text-text" aria-label={`Remover ${formatCombo(k)}`}>
+                              <X className="size-3" />
+                            </button>
+                          </span>
+                        ))}
+                        {editing === c.id ? (
+                          <span className="animate-pulse rounded bg-accent-soft px-2 py-0.5 text-[12px] text-link">aperte as teclas…</span>
+                        ) : (
+                          <button onClick={() => setEditing(c.id)} className="ob-icon !h-6 !min-w-6 shrink-0" title="Adicionar atalho" aria-label={`Adicionar atalho para ${c.label}`}>
+                            <Plus className="size-4" />
+                          </button>
+                        )}
+                        {keys.join() !== c.keys.join() && (
+                          <button onClick={() => reset(c.id)} title="Restaurar o padrão" aria-label="Restaurar o padrão" className="ob-icon !h-6 !min-w-6 shrink-0">
+                            <RotateCcw className="size-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </section>
               );
             })}
-          </section>
-        ))}
+          </div>
+        </div>
       </div>
-    </Modal>
+    </div>
   );
 }
