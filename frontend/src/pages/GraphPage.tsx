@@ -1,8 +1,12 @@
 import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationNodeDatum } from "d3-force";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { ChevronDown, Crosshair, MoreHorizontal, Search, X } from "lucide-react";
+import ViewHeader from "../components/ViewHeader";
+import { ContextMenu, Toggle } from "../components/ui";
+import { useTabs } from "../lib/tabs";
 import { notesApi } from "../lib/api";
-import { useData } from "../lib/data";
+import { useData, usePersistent } from "../lib/data";
 import type { Graph } from "../lib/types";
 
 interface Node extends SimulationNodeDatum {
@@ -19,7 +23,14 @@ interface Link {
 
 export default function GraphPage() {
   const { notes, envs } = useData();
+  const tabs = useTabs();
   const envColor = useMemo(() => new Map(envs.map((e, i) => [e.id, PALETTE[i % PALETTE.length]])), [envs]);
+  const [filter, setFilter] = useState("");
+  const [showGhosts, setShowGhosts] = usePersistent("graph.ghosts", true);
+  const [panel, setPanel] = usePersistent("graph.panel", { filters: true, envs: true });
+  const [hiddenEnvs, setHiddenEnvs] = useState<Set<string>>(new Set());
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const current = tabs.recentNotes()[0];
   const navigate = useNavigate();
   const [graph, setGraph] = useState<Graph | null>(null);
   const [, setTick] = useState(0);
@@ -42,7 +53,10 @@ export default function GraphPage() {
   const { nodes, links } = useMemo(() => {
     if (!graph) return { nodes: [] as Node[], links: [] as Link[] };
     const prev = new Map((simRef.current?.nodes() ?? []).map((n) => [n.id, n]));
-    const nodes: Node[] = graph.nodes.map((n) => ({ ...n, degree: 0, x: prev.get(n.id)?.x, y: prev.get(n.id)?.y }));
+    const f = filter.trim().toLowerCase();
+    const keep = (n: Graph["nodes"][number]) =>
+      (showGhosts || !n.ghost) && (!f || n.title.toLowerCase().includes(f)) && (n.ghost || !hiddenEnvs.has(n.envId ?? ""));
+    const nodes: Node[] = graph.nodes.filter(keep).map((n) => ({ ...n, degree: 0, x: prev.get(n.id)?.x, y: prev.get(n.id)?.y }));
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const links: Link[] = [];
     for (const e of graph.edges) {
@@ -55,14 +69,14 @@ export default function GraphPage() {
       }
     }
     return { nodes, links };
-  }, [graph]);
+  }, [graph, filter, showGhosts, hiddenEnvs]);
 
   useEffect(() => {
     const sim = forceSimulation<Node>(nodes)
-      .force("charge", forceManyBody().strength(-220))
-      .force("link", forceLink<Node, Link>(links).distance(90).strength(0.6))
+      .force("charge", forceManyBody().strength(-380))
+      .force("link", forceLink<Node, Link>(links).distance(130).strength(0.5))
       .force("center", forceCenter(0, 0))
-      .force("collide", forceCollide<Node>().radius((n) => radius(n) + 6))
+      .force("collide", forceCollide<Node>().radius((n) => radius(n) + 26))
       .on("tick", () => setTick((t) => t + 1));
     simRef.current = sim;
     return () => {
@@ -137,24 +151,67 @@ export default function GraphPage() {
     window.addEventListener("mouseup", up);
   };
 
+  const counts = new Map<string, number>();
+  for (const n of graph?.nodes ?? []) if (!n.ghost && n.envId) counts.set(n.envId, (counts.get(n.envId) ?? 0) + 1);
+  const realNotes = (graph?.nodes ?? []).filter((n) => !n.ghost).length;
+
   return (
-    <div className="relative h-full">
-      <div className="pointer-events-none absolute top-4 left-6 z-10">
-        <h1 className="text-lg font-semibold">Grafo</h1>
-        <p className="text-xs text-faint">
-          {nodes.filter((n) => !n.ghost).length} notas · {links.length} links · tracejado = nota ainda não criada
-        </p>
-        <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted">
-          {envs.map((e) => (
-            <span key={e.id} className="flex items-center gap-1">
-              <span className="size-2 rounded-full" style={{ background: envColor.get(e.id) }} /> {e.name}
-            </span>
-          ))}
-        </div>
+    <div className="relative flex h-full min-h-0 flex-col">
+      <ViewHeader
+        title="Grafo"
+        right={
+          <button className="ob-icon" title="Mais opções" aria-label="Mais opções" onClick={(e) => setMenu({ x: e.clientX - 220, y: e.clientY + 12 })}>
+            <MoreHorizontal className="size-4" />
+          </button>
+        }
+      />
+      <div className="relative min-h-0 flex-1">
+      <div className="absolute top-3 right-4 z-10 flex w-60 flex-col rounded-lg border border-line bg-chrome px-3 pt-1.5 pb-3">
+        <button className="flex h-[30px] items-center gap-1.5 text-left text-[13px] font-medium text-text" onClick={() => setPanel((p) => ({ ...p, filters: !p.filters }))} aria-expanded={panel.filters}>
+          <ChevronDown className={`size-3.5 text-muted transition-transform ${panel.filters ? "" : "-rotate-90"}`} /> Filtros
+        </button>
+        {panel.filters && (
+          <>
+            <label className="flex h-[30px] items-center gap-1.5 rounded-[5px] border border-line-strong bg-raise px-2 focus-within:border-accent">
+              <Search className="size-3.5 shrink-0 text-muted" />
+              <input
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder="Filtrar notas"
+                aria-label="Filtrar notas"
+                className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-faint"
+              />
+            </label>
+            <div className="flex h-9 items-center gap-2">
+              <span className="flex-1 text-[13px] text-muted">Notas ainda não criadas</span>
+              <Toggle checked={showGhosts} onChange={setShowGhosts} label="Mostrar notas ainda não criadas" />
+            </div>
+          </>
+        )}
+        <button className="flex h-[30px] items-center gap-1.5 border-t border-line text-left text-[13px] font-medium text-text" onClick={() => setPanel((p) => ({ ...p, envs: !p.envs }))} aria-expanded={panel.envs}>
+          <ChevronDown className={`size-3.5 text-muted transition-transform ${panel.envs ? "" : "-rotate-90"}`} /> Ambientes
+        </button>
+        {panel.envs &&
+          envs.map((e) => {
+            const hidden = hiddenEnvs.has(e.id);
+            return (
+              <button
+                key={e.id}
+                onClick={() => setHiddenEnvs((h) => (h.has(e.id) ? new Set([...h].filter((x) => x !== e.id)) : new Set([...h, e.id])))}
+                className={`flex h-[27px] items-center gap-[9px] rounded pl-[3px] text-left ${hidden ? "opacity-50" : ""}`}
+                title={hidden ? `Mostrar as notas de ${e.name}` : `Esconder as notas de ${e.name}`}
+                aria-pressed={!hidden}
+              >
+                <span className="size-2 shrink-0 rounded-full" style={{ background: envColor.get(e.id) }} />
+                <span className={`min-w-0 flex-1 truncate text-[13px] ${hidden ? "text-faint line-through" : "text-muted"}`}>{e.name}</span>
+                <span className="text-[12px] text-faint">{counts.get(e.id) ?? 0}</span>
+              </button>
+            );
+          })}
       </div>
       {nodes.length === 0 && graph && (
-        <div className="absolute inset-0 flex items-center justify-center text-sm text-faint">
-          Crie notas e ligue-as com [[links]] para ver o grafo.
+        <div className="absolute inset-0 flex items-center justify-center text-[13px] text-muted">
+          {realNotes === 0 ? "Crie notas e ligue-as com [[links]] para ver o grafo." : "Nenhuma nota com esse filtro."}
         </div>
       )}
       <svg ref={svgRef} className="h-full w-full cursor-grab active:cursor-grabbing" onWheel={onWheel} onMouseDown={dragBackground}>
@@ -169,9 +226,9 @@ export default function GraphPage() {
                   y1={l.source.y}
                   x2={l.target.x}
                   y2={l.target.y}
-                  stroke={lit ? "#a78bfa" : "#3f3f46"}
+                  stroke={lit || (!neighbors && (l.source.id === current || l.target.id === current)) ? "var(--color-accent)" : "var(--color-edge)"}
                   strokeOpacity={neighbors && !lit ? 0.25 : 0.9}
-                  strokeWidth={lit ? 1.6 : 1}
+                  strokeWidth={lit ? 1.6 : 1.2}
                 />
               );
             })}
@@ -188,13 +245,20 @@ export default function GraphPage() {
                   opacity={dim ? 0.3 : 1}
                 >
                   <circle
-                    r={radius(n)}
-                    fill={n.ghost ? "transparent" : hover === n.id ? "#e4e4e7" : (envColor.get(n.envId ?? "") ?? PALETTE[0])}
-                    stroke={n.ghost ? "#71717a" : "#18181b"}
+                    r={radius(n) + (n.id === current ? 3 : 0)}
+                    fill={n.ghost ? "transparent" : hover === n.id ? "var(--color-text)" : (envColor.get(n.envId ?? "") ?? PALETTE[0])}
+                    stroke={n.ghost ? "var(--color-faint)" : n.id === current ? "var(--color-text)" : "var(--color-bg)"}
                     strokeDasharray={n.ghost ? "3 2" : undefined}
-                    strokeWidth={1.5}
+                    strokeWidth={n.id === current ? 2 : 1.5}
                   />
-                  <text y={radius(n) + 13} textAnchor="middle" fontSize={11} fill={n.ghost ? "#71717a" : "#d4d4d8"} style={{ userSelect: "none" }}>
+                  <text
+                    y={radius(n) + (n.id === current ? 22 : 17)}
+                    textAnchor="middle"
+                    fontSize={n.id === current ? 15 : 13}
+                    fontWeight={n.id === current ? 600 : 400}
+                    fill={n.ghost ? "var(--color-faint)" : n.id === current ? "var(--color-text)" : "var(--color-muted)"}
+                    style={{ userSelect: "none" }}
+                  >
                     {n.title.length > 28 ? n.title.slice(0, 27) + "…" : n.title}
                   </text>
                 </g>
@@ -203,13 +267,29 @@ export default function GraphPage() {
           </g>
         </g>
       </svg>
+      </div>
+      <div className="absolute right-0 bottom-0 flex h-[27px] items-center gap-4 rounded-tl-lg border-t border-l border-line bg-chrome px-3.5 text-[12px] text-muted">
+        <span>{realNotes === 1 ? "1 nota" : `${realNotes} notas`}</span>
+        <span>{links.length === 1 ? "1 link" : `${links.length} links`}</span>
+      </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: "Centralizar", icon: <Crosshair className="size-3.5" />, onClick: () => setView({ x: 0, y: 0, k: 1 }) },
+            { label: "Limpar filtros", icon: <X className="size-3.5" />, onClick: () => (setFilter(""), setHiddenEnvs(new Set()), setShowGhosts(true)) },
+          ]}
+        />
+      )}
     </div>
   );
 }
 
 // cor de cada ambiente no grafo
-const PALETTE = ["#8b5cf6", "#38bdf8", "#34d399", "#fbbf24", "#f472b6", "#fb923c", "#a3e635", "#f87171"];
+const PALETTE = ["var(--color-cyan)", "var(--color-purple)", "var(--color-orange)", "var(--color-pink)", "var(--color-green)", "var(--color-yellow)", "var(--color-red)", "var(--color-link)"];
 
 function radius(n: Node) {
-  return 5 + Math.min(10, Math.sqrt(n.degree) * 2.5);
+  return 4 + Math.min(6, Math.sqrt(n.degree) * 1.8);
 }
