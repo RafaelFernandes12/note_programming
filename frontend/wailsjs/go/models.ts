@@ -129,6 +129,7 @@ export namespace env {
 	    vboxName?: string;
 	    vboxOs?: string;
 	    keepOn: boolean;
+	    heldOff: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new EnvView(source);
@@ -161,6 +162,7 @@ export namespace env {
 	        this.vboxName = source["vboxName"];
 	        this.vboxOs = source["vboxOs"];
 	        this.keepOn = source["keepOn"];
+	        this.heldOff = source["heldOff"];
 	    }
 	}
 	export class ImagePreset {

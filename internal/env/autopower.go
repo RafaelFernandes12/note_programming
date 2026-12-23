@@ -28,6 +28,10 @@ type powerState struct {
 	inUse   map[string]bool
 	lastUse map[string]time.Time
 	pinned  map[string]bool
+	// held: desligados pelo usuário com o botão Desligar. Não religam sozinhos
+	// por estarem em uso numa nota; voltam ao rodar um bloco, abrir um terminal
+	// ou clicar em Ligar.
+	held    map[string]bool
 	claimAt time.Time
 	running bool
 	// Busy diz se o ambiente tem algo em andamento que o app conhece
@@ -39,6 +43,43 @@ func (p *powerState) init() {
 	p.inUse = map[string]bool{}
 	p.lastUse = map[string]time.Time{}
 	p.pinned = map[string]bool{}
+	p.held = map[string]bool{}
+}
+
+// hold marca (ou desmarca) o ambiente como desligado pelo usuário.
+func (p *powerState) hold(id string, on bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if on {
+		p.held[id] = true
+	} else {
+		delete(p.held, id)
+	}
+}
+
+// claim registra os ambientes em uso agora e devolve os que podem ser ligados
+// por isso (os desligados pelo usuário ficam de fora).
+func (p *powerState) claim(ids []string, now time.Time) []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.inUse = map[string]bool{}
+	var out []string
+	for _, id := range ids {
+		p.inUse[id] = true
+		p.lastUse[id] = now
+		if !p.held[id] {
+			out = append(out, id)
+		}
+	}
+	p.claimAt = now
+	return out
+}
+
+// HeldOff diz se o ambiente foi desligado pelo usuário e não deve religar sozinho.
+func (m *Manager) HeldOff(id string) bool {
+	m.power.mu.Lock()
+	defer m.power.mu.Unlock()
+	return m.power.held[id]
 }
 
 func (p *powerState) pin(id string, on bool) {
@@ -67,18 +108,10 @@ func (m *Manager) KeepOn(id string) bool {
 }
 
 // SetInUse recebe do frontend os ambientes usados agora (nota aberta, nota ao
-// lado, terminal, tela da VM) e liga os que estiverem desligados.
+// lado, terminal, tela da VM) e liga os que estiverem desligados, menos os que
+// o usuário desligou pelo botão.
 func (m *Manager) SetInUse(ids []string) {
-	now := time.Now()
-	m.power.mu.Lock()
-	m.power.inUse = map[string]bool{}
-	for _, id := range ids {
-		m.power.inUse[id] = true
-		m.power.lastUse[id] = now
-	}
-	m.power.claimAt = now
-	m.power.mu.Unlock()
-	for _, id := range ids {
+	for _, id := range m.power.claim(ids, time.Now()) {
 		e, err := m.store.GetEnv(id)
 		if err != nil {
 			continue

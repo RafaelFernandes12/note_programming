@@ -52,6 +52,8 @@ type EnvView struct {
 	VBoxOS   string `json:"vboxOs,omitempty"`
 	// KeepOn: ligado pela tela de ambientes; não desliga sozinho.
 	KeepOn bool `json:"keepOn"`
+	// HeldOff: desligado pelo botão Desligar; não religa sozinho por estar em uso.
+	HeldOff bool `json:"heldOff"`
 }
 
 // Hooks ligam o ciclo de vida dos ambientes às notas (pacote vault), sem
@@ -316,7 +318,7 @@ func (m *Manager) List() ([]EnvView, error) {
 	out := make([]EnvView, 0, len(envs))
 	for i := range envs {
 		e := &envs[i]
-		v := EnvView{Environment: *e, WorkspacePath: m.WorkspacePath(e), KeepOn: m.KeepOn(e.ID)}
+		v := EnvView{Environment: *e, WorkspacePath: m.WorkspacePath(e), KeepOn: m.KeepOn(e.ID), HeldOff: m.HeldOff(e.ID)}
 		if e.Kind == store.KindContainer {
 			if dockerStatus == nil {
 				dockerStatus = m.Docker.Statuses()
@@ -540,6 +542,7 @@ func (m *Manager) async(id, status string, fn func(e *store.Environment, log fun
 // Start liga o ambiente a pedido do usuário (tela de ambientes): ele fica
 // "fixado" e não é desligado sozinho quando nenhuma nota o usa.
 func (m *Manager) Start(id string) {
+	m.power.hold(id, false)
 	m.power.pin(id, true)
 	m.start(id)
 }
@@ -647,9 +650,12 @@ func (m *Manager) unprepare(id string) {
 	m.mu.Unlock()
 }
 
-// Stop desliga o ambiente a pedido do usuário (tira a fixação).
+// Stop desliga o ambiente a pedido do usuário (tira a fixação). Ele não religa
+// sozinho por estar aberto numa nota: só ao rodar um bloco, abrir um terminal
+// ou clicar em Ligar.
 func (m *Manager) Stop(id string) {
 	m.power.pin(id, false)
+	m.power.hold(id, true)
 	m.stop(id)
 }
 
@@ -796,6 +802,7 @@ func (m *Manager) RunningTarget(id string) (Target, *store.Environment, error) {
 
 // Ensure garante que o ambiente está ligado e pronto, e devolve o alvo de execução.
 func (m *Manager) Ensure(id string, log func(string)) (Target, *store.Environment, error) {
+	m.power.hold(id, false) // rodar um bloco ou abrir um terminal vale como "ligar"
 	l := m.lock(id)
 	l.Lock()
 	locked := true

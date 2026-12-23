@@ -111,6 +111,7 @@ export interface Environment {
   createdAt: string;
   status: EnvStatus;
   keepOn: boolean; // ligado pela tela de ambientes: não desliga sozinho
+  heldOff: boolean; // desligado pelo botão Desligar: não religa sozinho por estar em uso
   error?: string;
   sshPort?: number;
   subnet?: string;
