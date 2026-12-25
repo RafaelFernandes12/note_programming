@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"notes_lab/internal/bus"
+	"notes_lab/internal/cards"
 	"notes_lab/internal/claude"
 	"notes_lab/internal/config"
 	"notes_lab/internal/dictation"
@@ -41,7 +42,9 @@ type App struct {
 	Claude   *claude.Service
 	// Ditado: fala para texto com Whisper e limpeza pelo Claude Haiku.
 	Dictation *dictation.Service
-	Sync      *gitsync.Service
+	// Cards do Anki gerados pelo Claude a partir das notas.
+	Cards *cards.Service
+	Sync  *gitsync.Service
 }
 
 func NewApp() (*App, error) {
@@ -117,6 +120,7 @@ func NewApp() (*App, error) {
 	cl := claude.NewService(b, paths.Vault)
 	gs := gitsync.NewService(b, paths.Vault, paths.Root)
 	dict := dictation.NewService(b, paths.Root, cl.Bin)
+	cds := cards.NewService(b, paths.Root, cl.Bin)
 	terminal.ClaudeBin = cl.Bin
 	mgr.SetBusyCheck(func(id string) bool { return run.BusyEnv(id) || term.BusyEnv(id) })
 	return &App{
@@ -133,6 +137,7 @@ func NewApp() (*App, error) {
 		Lab:       labsrv.NewService(lab),
 		Claude:    cl,
 		Dictation: dict,
+		Cards:     cds,
 		Sync:      gs,
 	}, nil
 }

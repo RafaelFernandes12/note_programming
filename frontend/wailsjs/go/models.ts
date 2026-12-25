@@ -1,3 +1,114 @@
+export namespace cards {
+	
+	export class Card {
+	    front: string;
+	    back: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Card(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.front = source["front"];
+	        this.back = source["back"];
+	    }
+	}
+	export class ExportCard {
+	    id: string;
+	    front: string;
+	    back: string;
+	    source: string;
+	    tags: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ExportCard(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.front = source["front"];
+	        this.back = source["back"];
+	        this.source = source["source"];
+	        this.tags = source["tags"];
+	    }
+	}
+	export class ExportRequest {
+	    deck: string;
+	    format: string;
+	    cards: ExportCard[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ExportRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.deck = source["deck"];
+	        this.format = source["format"];
+	        this.cards = this.convertValues(source["cards"], ExportCard);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class GenerateRequest {
+	    title: string;
+	    tags: string[];
+	    content: string;
+	    existing: Card[];
+	    focus: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GenerateRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.tags = source["tags"];
+	        this.content = source["content"];
+	        this.existing = this.convertValues(source["existing"], Card);
+	        this.focus = source["focus"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace claude {
 	
 	export class SendRequest {
