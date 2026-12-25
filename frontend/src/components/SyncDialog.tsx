@@ -1,13 +1,19 @@
-import { CloudOff, ExternalLink, FolderGit2, GitBranch, Loader2, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CloudOff, ExternalLink, FolderGit2, GitBranch, GitFork, Loader2, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
+import { useData } from "../lib/data";
+import { useSplitActions } from "./SplitView";
 import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
 import { errorMessage } from "../lib/api";
 import { formatSize, syncApi, timeAgo, useSync } from "../lib/sync";
-import { Button, inputClass, Modal } from "./ui";
+import { Button, FormRow, inputClass, Modal, Notice, Segmented, Toggle } from "./ui";
 
 /** Janela "Sincronização com o GitHub": ligar o cofre a um repositório, opções e estado. */
 export default function SyncDialog() {
   const { status, open, setOpen, refresh } = useSync();
+  const { notes } = useData();
+  const navigate = useNavigate();
+  const split = useSplitActions();
   const [tab, setTab] = useState<"create" | "url">("create");
   const [name, setName] = useState("notas");
   const [priv, setPriv] = useState(true);
@@ -31,6 +37,17 @@ export default function SyncDialog() {
     if (!status.ghUser) setTab("url");
   }, [status?.config.auto, status?.config.intervalMin, status?.config.maxFileMB, status?.ghUser]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // opções salvam sozinhas (números com uma pequena espera)
+  const saveTimer = useRef(0);
+  const saveOptions = (a: boolean, i: number, m: number) => {
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      if (!status || i < 1 || m < 1 || m > 95) return;
+      if (a === status.config.auto && i === status.config.intervalMin && m === status.config.maxFileMB) return;
+      syncApi.setOptions(a, i, m).then(refresh, (e) => setError(errorMessage(e)));
+    }, 600);
+  };
+
   if (!open) return null;
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -45,161 +62,201 @@ export default function SyncDialog() {
     }
   };
   const connected = !!status?.config.remote;
-  const optsChanged = status && (auto !== status.config.auto || interval !== status.config.intervalMin || maxMB !== status.config.maxFileMB);
   const largeTotal = (status?.large ?? []).reduce((s, f) => s + f.size, 0);
+  const noteByPath = (p: string) => notes.find((n) => n.path === p);
+  const openBoth = (copy: string) => {
+    const original = copy.replace(/ \(conflito do GitHub [^)]*\)(\.[^.]+)$/, "$1");
+    const a = noteByPath(original);
+    const b = noteByPath(copy);
+    setOpen(false);
+    if (a) navigate(`/note/${a.id}`);
+    if (b) setTimeout(() => split.open({ kind: "note", id: b.id }, "right"), 50);
+  };
+  const title = (p: string) => p.split("/").pop()!.replace(/ \(conflito do GitHub [^)]*\)/, "").replace(/\.md$/, "");
+  const numInput = "h-[30px] w-16 rounded-[5px] border border-line-strong bg-raise px-2 text-[13px] text-text outline-none focus:border-accent";
 
   return (
-    <Modal title="Sincronização com o GitHub" onClose={() => setOpen(false)} wide>
-      <div className="space-y-5 p-5 text-sm text-text">
+    <Modal title="Sincronização com o GitHub" onClose={() => setOpen(false)} size="xl">
+      <div className="flex flex-col px-6 pt-1 pb-5 text-[13px] text-text">
         {!status ? (
-          <p className="flex items-center gap-2 text-faint">
+          <p className="flex items-center gap-2 py-2 text-muted">
             <Loader2 className="size-4 animate-spin" /> Carregando…
           </p>
         ) : !status.gitInstalled ? (
-          <p className="text-orange">O git não está instalado neste computador (sudo dnf install git).</p>
+          <Notice tone="red" icon={<TriangleAlert className="size-4" />} title="O git não está instalado neste computador">
+            Instale com <code className="font-mono">sudo dnf install git</code> e abra esta janela de novo.
+          </Notice>
         ) : !connected ? (
-          <>
-            <p className="text-muted">
-              O cofre vira um repositório git e cada sincronização grava suas mudanças, busca as do GitHub e envia tudo. Notas e
-              imagens vão para o GitHub; arquivos maiores que o limite (livros, vídeos) ficam só neste computador.
+          <div className="flex flex-col gap-3.5">
+            <p className="text-[14px] leading-[21px] text-muted">
+              O cofre vira um repositório git e cada sincronização grava suas mudanças, busca as do GitHub e envia tudo. Notas e imagens vão para o
+              GitHub; arquivos maiores que o limite (livros, vídeos) ficam só neste computador.
             </p>
-            <div className="flex gap-1 rounded-md bg-chrome p-1 text-xs">
-              <button
-                className={`flex-1 rounded px-3 py-1.5 ${tab === "create" ? "bg-[var(--ob-active)] text-text" : "text-faint"}`}
-                onClick={() => setTab("create")}
-                disabled={!status.ghUser}
-                title={status.ghUser ? "" : "Precisa do GitHub CLI (gh) logado"}
-              >
-                Criar repositório novo
-              </button>
-              <button className={`flex-1 rounded px-3 py-1.5 ${tab === "url" ? "bg-[var(--ob-active)] text-text" : "text-faint"}`} onClick={() => setTab("url")}>
-                Usar um repositório que já existe
-              </button>
-            </div>
+            <Segmented
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "create", label: "Criar repositório novo", disabled: !status.ghUser, title: status.ghUser ? undefined : "Precisa do GitHub CLI (gh) logado" },
+                { value: "url", label: "Usar um que já existe" },
+              ]}
+            />
             {tab === "create" ? (
-              <div className="space-y-3">
-                <p className="flex items-center gap-2 text-xs text-faint">
-                  <GitBranch className="size-3.5" /> Conta do GitHub: <span className="text-text">{status.ghUser}</span> (do GitHub CLI)
-                </p>
-                <label className="block">
-                  <span className="text-xs text-faint">Nome do repositório</span>
-                  <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
-                </label>
-                <label className="flex items-center gap-2 text-xs">
-                  <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} /> Privado (recomendado: só você vê)
-                </label>
-                <Button variant="primary" disabled={busy || !name.trim()} onClick={() => run(() => syncApi.createRepo(name.trim(), priv))}>
-                  {busy ? <Loader2 className="size-3.5 animate-spin" /> : <FolderGit2 className="size-3.5" />} Criar e sincronizar
-                </Button>
+              <div className="flex flex-col">
+                <FormRow label="Conta do GitHub" hint="Do GitHub CLI (gh).">
+                  <span className="flex items-center gap-1.5 text-[13px] text-text">
+                    <GitBranch className="size-3.5 text-muted" /> {status.ghUser}
+                  </span>
+                </FormRow>
+                <FormRow label="Nome do repositório">
+                  <input className={`${inputClass} w-full`} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome do repositório" />
+                </FormRow>
+                <FormRow label="Privado" hint="Recomendado: só você vê.">
+                  <Toggle checked={priv} onChange={setPriv} label="Repositório privado" />
+                </FormRow>
+                <div className="flex justify-end border-t border-line pt-3.5">
+                  <Button variant="primary" disabled={busy || !name.trim()} onClick={() => run(() => syncApi.createRepo(name.trim(), priv))}>
+                    {busy ? <Loader2 className="size-3.5 animate-spin" /> : <FolderGit2 className="size-3.5" />} Criar e sincronizar
+                  </Button>
+                </div>
               </div>
             ) : (
-              <div className="space-y-3">
-                <label className="block">
-                  <span className="text-xs text-faint">URL do repositório (https ou SSH)</span>
-                  <input className={inputClass} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/voce/notas.git" />
-                </label>
-                <p className="text-xs text-faint">
-                  Se o repositório já tiver notas (de outro computador), elas são trazidas e juntadas com as daqui.
-                </p>
-                <Button variant="primary" disabled={busy || !url.trim()} onClick={() => run(() => syncApi.connect(url.trim()))}>
-                  {busy ? <Loader2 className="size-3.5 animate-spin" /> : <FolderGit2 className="size-3.5" />} Ligar e sincronizar
-                </Button>
+              <div className="flex flex-col">
+                <FormRow label="Endereço do repositório" hint="https ou SSH. Se ele já tiver notas de outro computador, elas são juntadas com as daqui.">
+                  <input className={`${inputClass} w-full`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/voce/notas.git" aria-label="Endereço do repositório" />
+                </FormRow>
+                <div className="flex justify-end border-t border-line pt-3.5">
+                  <Button variant="primary" disabled={busy || !url.trim()} onClick={() => run(() => syncApi.connect(url.trim()))}>
+                    {busy ? <Loader2 className="size-3.5 animate-spin" /> : <FolderGit2 className="size-3.5" />} Ligar e sincronizar
+                  </Button>
+                </div>
               </div>
             )}
-          </>
+          </div>
         ) : (
           <>
-            <div className="flex items-start gap-3 rounded-md border border-line bg-chrome/60 p-3">
-              <GitBranch className="mt-0.5 size-5 text-muted" />
-              <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-3 pb-4">
+              <GitFork className="size-4 shrink-0 text-muted" />
+              <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                 <button
-                  className="flex max-w-full items-center gap-1 truncate text-text hover:underline"
+                  className="flex max-w-full items-center gap-[5px] truncate text-left text-[15px] leading-5 text-link hover:underline"
                   onClick={() => status.webUrl && BrowserOpenURL(status.webUrl)}
                   title="Abrir no navegador"
                 >
-                  <span className="truncate">{status.webUrl || status.config.remote}</span>
-                  {status.webUrl && <ExternalLink className="size-3 shrink-0" />}
+                  <span className="truncate">{(status.webUrl || status.config.remote).replace(/^https?:\/\//, "")}</span>
+                  {status.webUrl && <ExternalLink className="size-3.5 shrink-0" />}
                 </button>
-                <p className="mt-0.5 text-xs text-faint">
+                <p className="text-[13px] leading-[18px] text-muted">
                   {status.running ? (
-                    <span className="flex items-center gap-1 text-link">
-                      <Loader2 className="size-3 animate-spin" /> sincronizando…
+                    <span className="flex items-center gap-1.5 text-link">
+                      <Loader2 className="size-3.5 animate-spin" /> sincronizando…
                     </span>
                   ) : (
                     <>
-                      Última sincronização: {timeAgo(status.lastSync)}
-                      {status.lastResult && ` · ${status.lastResult}`}
-                      {status.pending > 0 && ` · ${status.pending} arquivo(s) com mudanças`}
+                      Sincronizado {timeAgo(status.lastSync)}
+                      {status.pending > 0 && `, ${status.pending} ${status.pending === 1 ? "arquivo com mudanças" : "arquivos com mudanças"}`}
                     </>
                   )}
                 </p>
               </div>
-              <Button size="sm" variant="primary" disabled={status.running} onClick={() => run(() => syncApi.syncNow())}>
+              <Button variant="primary" disabled={status.running} onClick={() => run(() => syncApi.syncNow())}>
                 <RefreshCw className={`size-3.5 ${status.running ? "animate-spin" : ""}`} /> Sincronizar agora
               </Button>
             </div>
             {status.lastError && (
-              <p className="flex items-start gap-2 rounded-md bg-red/10 px-3 py-2 text-xs text-red">
-                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" /> {status.lastError}
-              </p>
-            )}
-            {!!status.conflicts?.length && (
-              <div className="rounded-md bg-orange/10 px-3 py-2 text-xs text-orange">
-                A mesma nota mudou aqui e em outro computador. Ficou a versão daqui; a outra foi guardada como cópia:
-                <ul className="mt-1 list-disc pl-5">
-                  {status.conflicts.map((c) => (
-                    <li key={c}>{c}</li>
-                  ))}
-                </ul>
+              <div className="pb-4">
+                <Notice tone="red" icon={<TriangleAlert className="size-4" />} title="A última sincronização falhou">
+                  {status.lastError}
+                </Notice>
               </div>
             )}
+            {(status.conflicts ?? []).map((c) => (
+              <div key={c} className="pb-4">
+                <Notice
+                  icon={<TriangleAlert className="size-4" />}
+                  title={`${title(c)} mudou aqui e em outro computador`}
+                  actions={noteByPath(c) ? [{ label: "Abrir as duas lado a lado", onClick: () => openBoth(c) }] : undefined}
+                >
+                  Ficou a versão daqui. A outra foi guardada como cópia na mesma pasta.
+                </Notice>
+              </div>
+            ))}
 
-            <div className="grid grid-cols-3 gap-3">
-              <label className="flex items-center gap-2 text-xs">
-                <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Sincronizar sozinho
-              </label>
-              <label className="flex items-center gap-2 text-xs">
-                a cada
-                <input type="number" min={1} className={`${inputClass} w-16`} value={interval} onChange={(e) => setIntervalMin(+e.target.value)} /> min
-              </label>
-              <label className="flex items-center gap-2 text-xs" title="Arquivos maiores que isto ficam só neste computador (o GitHub recusa acima de 100 MB)">
-                limite
-                <input type="number" min={1} max={95} className={`${inputClass} w-16`} value={maxMB} onChange={(e) => setMaxMB(+e.target.value)} /> MB
-              </label>
-            </div>
-            {optsChanged && (
-              <Button size="sm" disabled={busy} onClick={() => run(() => syncApi.setOptions(auto, interval, maxMB))}>
-                Salvar opções
-              </Button>
-            )}
+            <FormRow label="Sincronizar sozinho" hint="Grava suas mudanças, busca as do GitHub e envia tudo.">
+              <Toggle
+                checked={auto}
+                onChange={(v) => {
+                  setAuto(v);
+                  saveOptions(v, interval, maxMB);
+                }}
+                label="Sincronizar sozinho"
+              />
+            </FormRow>
+            <FormRow label="Intervalo">
+              <span className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  className={numInput}
+                  value={interval}
+                  disabled={!auto}
+                  aria-label="Intervalo em minutos"
+                  onChange={(e) => {
+                    setIntervalMin(+e.target.value);
+                    saveOptions(auto, +e.target.value, maxMB);
+                  }}
+                />
+                <span className="w-14 text-muted">minutos</span>
+              </span>
+            </FormRow>
+            <FormRow label="Limite por arquivo" hint="Arquivos maiores ficam só neste computador. O GitHub recusa acima de 100 MB.">
+              <span className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={95}
+                  className={numInput}
+                  value={maxMB}
+                  aria-label="Limite por arquivo em MB"
+                  onChange={(e) => {
+                    setMaxMB(+e.target.value);
+                    saveOptions(auto, interval, +e.target.value);
+                  }}
+                />
+                <span className="w-14 text-muted">MB</span>
+              </span>
+            </FormRow>
 
-            <div>
-              <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
-                <CloudOff className="size-3.5" /> Ficam só neste computador ({status.large.length}
-                {largeTotal > 0 && ` · ${formatSize(largeTotal)}`})
-              </p>
+            <div className="flex flex-col pt-3.5">
+              <div className="flex items-center gap-[7px] pb-1.5">
+                <CloudOff className="size-3.5 text-muted" />
+                <span className="font-semibold text-text">Ficam só neste computador</span>
+                <span className="text-[12px] text-faint">
+                  {status.large.length === 1 ? "1 arquivo" : `${status.large.length} arquivos`}
+                  {largeTotal > 0 && `, ${formatSize(largeTotal)}`}
+                </span>
+              </div>
               {status.large.length === 0 ? (
-                <p className="text-xs text-faint">Nenhum arquivo passa de {status.config.maxFileMB} MB.</p>
+                <p className="border-t border-line py-1.5 text-[12px] text-muted">Nenhum arquivo passa de {status.config.maxFileMB} MB.</p>
               ) : (
-                <ul className="max-h-40 overflow-y-auto rounded-md border border-line text-xs">
+                <div className="max-h-40 overflow-y-auto">
                   {status.large.map((f) => (
-                    <li key={f.path} className="flex items-center gap-2 border-b border-line/60 px-2.5 py-1 last:border-0">
-                      <span className="min-w-0 flex-1 truncate text-muted">{f.path}</span>
-                      <span className="shrink-0 text-faint">{formatSize(f.size)}</span>
-                    </li>
+                    <div key={f.path} className="flex h-[30px] items-center gap-3 border-t border-line">
+                      <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-muted">{f.path}</span>
+                      <span className="shrink-0 text-[12px] text-faint">{formatSize(f.size)}</span>
+                    </div>
                   ))}
-                </ul>
+                </div>
               )}
             </div>
 
-            <div className="flex justify-end">
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => syncApi.disconnect())}>
+            <div className="flex justify-end pt-3.5">
+              <Button disabled={busy} onClick={() => run(() => syncApi.disconnect())}>
                 <Unplug className="size-3.5" /> Parar de sincronizar
               </Button>
             </div>
           </>
         )}
-        {error && <p className="rounded-md bg-red/10 px-3 py-2 text-xs text-red">{error}</p>}
+        {error && <p className="mt-3 rounded-lg bg-red-soft px-3.5 py-2.5 text-[13px] text-red">{error}</p>}
       </div>
     </Modal>
   );
