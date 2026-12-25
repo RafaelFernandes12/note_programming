@@ -1,6 +1,6 @@
 // Tipos espelhando os structs do Go (internal/vault, internal/env, internal/runner, internal/files).
 
-export type BlockType = "markdown" | "code" | "drawing";
+export type BlockType = "markdown" | "code" | "drawing" | "cards";
 
 export interface OutputChunk {
   stream: "stdout" | "stderr" | "info";

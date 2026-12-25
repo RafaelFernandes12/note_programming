@@ -621,3 +621,25 @@ func TestSearchSnippets(t *testing.T) {
 		t.Fatalf("limite: %+v", hits)
 	}
 }
+
+// Cards do Anki ficam numa cerca ```anki e voltam iguais.
+func TestCardsBlockRoundTrip(t *testing.T) {
+	cards := "P: Quantos passos tem o handshake do TCP?\nR: Três: `SYN`, `SYN-ACK` e `ACK`.\n^c-a1b2c3\n\nP: Código?\nR: ```\nprint(1)\n```\n^c-d4e5f6"
+	blocks := []Block{
+		{ID: "m1", Type: BlockMarkdown, Content: "Texto"},
+		{ID: "k1", Type: BlockCards, Content: cards},
+	}
+	raw := serialize("abc", "", nil, nil, blocks)
+	if !strings.Contains(raw, "````anki {id=k1}") {
+		t.Fatalf("cerca: %s", raw)
+	}
+	p := parse(raw, knownLang)
+	if len(p.blocks) != 2 || p.blocks[1].Type != BlockCards || p.blocks[1].ID != "k1" || p.blocks[1].Content != cards {
+		t.Fatalf("cards: %+v", p.blocks)
+	}
+	// escrito à mão, sem id: ganha um
+	p = parse("Texto\n\n```anki\nP: a\nR: b\n```\n", knownLang)
+	if len(p.blocks) != 2 || p.blocks[1].Type != BlockCards || p.blocks[1].ID == "" || !p.missingIDs {
+		t.Fatalf("sem id: %+v", p.blocks)
+	}
+}

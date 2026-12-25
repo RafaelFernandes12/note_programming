@@ -11,6 +11,7 @@ const (
 	BlockMarkdown = "markdown" // texto em markdown, com [[links]] entre notas
 	BlockCode     = "code"     // código executável no ambiente da nota
 	BlockDrawing  = "drawing"  // desenho do Excalidraw
+	BlockCards    = "cards"    // cards do Anki (cerca ```anki), gerados pelo Claude e editáveis
 )
 
 // Caminhos dentro do ambiente.

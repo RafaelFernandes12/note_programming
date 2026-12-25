@@ -113,6 +113,17 @@ func parse(raw string, known func(string) bool) parsed {
 			}
 			body := lines[i+1 : min(j, len(lines))]
 			lang, id := parseInfo(info)
+			if lang == "anki" {
+				// cards do Anki: o conteúdo é o texto da cerca (P:/R:/^id), lido pelo app
+				flush()
+				if id == "" {
+					id = newID(4)
+					p.missingIDs = true
+				}
+				p.blocks = append(p.blocks, Block{ID: id, Type: BlockCards, Content: strings.Join(body, "\n")})
+				i = j + 1
+				continue
+			}
 			if id != "" || (lang != "" && known(lang)) {
 				flush()
 				if id == "" {
@@ -218,6 +229,14 @@ func serialize(id, env string, tags, front []string, blocks []Block) string {
 			b.WriteString(fence + "\n")
 		case BlockDrawing:
 			b.WriteString("\n![[" + drawingSrc(bl) + "]]\n")
+		case BlockCards:
+			content := strings.Trim(bl.Content, "\n")
+			fence := strings.Repeat("`", max(3, longestFenceRun(content)+1))
+			b.WriteString("\n" + fence + "anki {id=" + bl.ID + "}\n")
+			if content != "" {
+				b.WriteString(content + "\n")
+			}
+			b.WriteString(fence + "\n")
 		}
 		prevMD = false
 	}
