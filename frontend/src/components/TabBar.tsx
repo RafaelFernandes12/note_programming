@@ -1,4 +1,4 @@
-import { Columns2, File, FileText, MessageSquare, House, Monitor, GitFork, PanelRight, Plus, Server, X } from "lucide-react";
+import { Columns2, File, FileText, MessageSquare, House, Monitor, GitFork, PanelRight, Plus, Server, X, Layers } from "lucide-react";
 import { useState } from "react";
 import { WindowToggleMaximise } from "../../wailsjs/runtime/runtime";
 import { WINDOW_CONTROLS_WIDTH } from "./WindowControls";
@@ -20,6 +20,7 @@ function describe(path: string, titleOf: (id: string) => string | undefined, env
   if (path === "/claude") return { icon: <MessageSquare className="size-3.5 shrink-0" />, title: "Claude" };
   if (path === "/graph") return { icon: <GitFork className="size-3.5 shrink-0" />, title: "Grafo" };
   if (path === "/envs") return { icon: <Server className="size-3.5 shrink-0" />, title: "Ambientes" };
+  if (path === "/cards") return { icon: <Layers className="size-3.5 shrink-0" />, title: "Cards do Anki" };
   return { icon: <House className="size-3.5 shrink-0" />, title: "Início" };
 }
 

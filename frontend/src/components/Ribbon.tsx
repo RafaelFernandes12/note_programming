@@ -1,4 +1,4 @@
-import { Cloud, CloudAlert, CloudOff, Command, FileSearch, GitFork, House, MessageSquare, PanelLeft, RefreshCw, Server, SquareTerminal } from "lucide-react";
+import { Cloud, CloudAlert, CloudOff, Command, FileSearch, GitFork, House, Layers, MessageSquare, PanelLeft, RefreshCw, Server, SquareTerminal } from "lucide-react";
 import { useLocation } from "react-router";
 import { formatCombo, keysFor, runCommand } from "../lib/commands";
 import { useData } from "../lib/data";
@@ -56,6 +56,7 @@ export default function Ribbon() {
           {running > 0 && <span className="pointer-events-none absolute top-1 right-1 size-1.5 rounded-full bg-green" />}
         </div>
         {item(<MessageSquare className={I} />, "Claude", "claude", pathname === "/claude")}
+        {item(<Layers className={I} />, "Cards do Anki", "cards", pathname === "/cards")}
         {item(<SquareTerminal className={I} />, "Terminal", "toggleTerminal")}
         {item(<Command className={I} />, "Paleta de comandos", "palette")}
         <div className="relative">

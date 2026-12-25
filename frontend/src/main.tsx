@@ -13,6 +13,7 @@ import ScreenPage from "./pages/ScreenPage";
 import { DataProvider } from "./lib/data";
 import FilePage from "./pages/FilePage";
 import ClaudePage from "./pages/ClaudePage";
+import CardsPage from "./pages/CardsPage";
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -27,6 +28,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="screen/:envId" element={<ScreenPage />} />
             <Route path="file/:path" element={<FilePage />} />
             <Route path="claude" element={<ClaudePage />} />
+            <Route path="cards" element={<CardsPage />} />
           </Route>
         </Routes>
       </HashRouter>
