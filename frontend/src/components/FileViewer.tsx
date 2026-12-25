@@ -1,6 +1,6 @@
-import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
+import { notesTheme } from "../lib/cmTheme";
 import { Loader2, SquareTerminal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { errorMessage, filesApi } from "../lib/api";
@@ -27,7 +27,7 @@ export default function FileViewer({ envId, path, onClose }: { envId: string; pa
   return (
     <Modal
       wide
-      title={<code className="text-xs">{path}</code>}
+      title={<code className="font-mono text-[14px] font-normal">{path}</code>}
       onClose={onClose}
       footer={
         <Button
@@ -43,17 +43,17 @@ export default function FileViewer({ envId, path, onClose }: { envId: string; pa
       }
     >
       {error ? (
-        <p className="p-4 text-sm text-red">{error}</p>
+        <p className="px-6 py-4 text-[13px] text-red">{error}</p>
       ) : !file ? (
-        <p className="flex items-center gap-2 p-4 text-sm text-faint">
+        <p className="flex items-center gap-2 px-6 py-4 text-[13px] text-muted">
           <Loader2 className="size-4 animate-spin" /> Lendo…
         </p>
       ) : file.binary ? (
-        <p className="p-4 text-sm text-muted">Arquivo binário (não dá para mostrar como texto).</p>
+        <p className="px-6 py-4 text-[13px] text-muted">Arquivo binário (não dá para mostrar como texto).</p>
       ) : (
-        <div className="text-[13px]">
-          {file.truncated && <p className="border-b border-line px-4 py-1.5 text-xs text-orange/80">Mostrando só os primeiros 256 KB.</p>}
-          <CodeMirror value={file.text} theme={oneDark} extensions={extensions} basicSetup={{ highlightActiveLine: false, foldGutter: false }} />
+        <div className="px-6 py-3">
+          {file.truncated && <p className="pb-2 text-[12px] text-orange">Mostrando só os primeiros 256 KB.</p>}
+          <CodeMirror value={file.text} theme={notesTheme} extensions={extensions} basicSetup={{ highlightActiveLine: false, highlightActiveLineGutter: false, foldGutter: false, syntaxHighlighting: false }} />
         </div>
       )}
     </Modal>

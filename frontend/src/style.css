@@ -543,3 +543,13 @@ select option {
   transition: background 0.6s;
   border-radius: 3px;
 }
+
+/* arquivo do cofre aberto como texto: 14/22 como no design */
+.file-text .cm-line,
+.file-text .cm-lineNumbers .cm-gutterElement {
+  line-height: 22px !important;
+}
+.file-text .cm-lineNumbers .cm-gutterElement {
+  min-width: 30px;
+  padding-right: 18px;
+}
