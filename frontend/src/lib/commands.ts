@@ -80,6 +80,11 @@ export const COMMANDS: CommandDef[] = [
   { id: "panelChanges", label: "Painel direito: Alterações", group: "Painéis", keys: ["Ctrl+Alt+2"] },
   { id: "panelLinks", label: "Painel direito: Links", group: "Painéis", keys: ["Ctrl+Alt+3"] },
 
+  { id: "cardQuestion", label: "Card do Anki: usar a seleção como pergunta", group: "Notas", keys: ["Ctrl+Alt+P"] },
+  { id: "cardAnswer", label: "Card do Anki: usar a seleção como resposta", group: "Notas", keys: ["Ctrl+Alt+R"] },
+  { id: "generateCards", label: "Gerar cards do Anki desta nota com o Claude", group: "Notas", keys: [] },
+  { id: "cards", label: "Cards do Anki (por tag ou pasta)", group: "Navegação", keys: [] },
+  { id: "panelGraph", label: "Painel direito: Grafo local", group: "Painéis", keys: ["Ctrl+Alt+4"] },
   { id: "dictate", label: "Ditar (segure e fale; solte para inserir)", group: "Notas", keys: ["Ctrl+Shift+D"] },
   { id: "dictationSettings", label: "Opções do ditado…", group: "App", keys: [] },
   { id: "sync", label: "Sincronização com o GitHub…", group: "App", keys: [] },

@@ -3,6 +3,7 @@ import {
   ArrowUp,
   Box,
   ChevronDown,
+  Layers,
   FileWarning,
   TriangleAlert,
   Undo2,
@@ -29,6 +30,9 @@ import TagEditor from "./TagEditor";
 import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
 import CodeBlock from "./blocks/CodeBlock";
 import DrawingBlock from "./blocks/DrawingBlock";
+import CardsBlock from "./blocks/CardsBlock";
+import { addCardsToBlocks, cardsApi, cardsOfNote, deckName, newCardId, noteTextForCards } from "../lib/cards";
+import { lastMdView } from "../lib/mdFormat";
 import MarkdownBlock from "./blocks/MarkdownBlock";
 import { confirmDeleteNote } from "./dialog";
 import FileViewer from "./FileViewer";
@@ -435,6 +439,124 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
     return () => window.removeEventListener("notes-lab:block", onBlock);
   }, [compact]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ------------------------------------------------------------ cards do Anki
+  const [generatingCards, setGeneratingCards] = useState(false);
+  const [cardMsg, setCardMsg] = useState("");
+  useEffect(() => {
+    if (!cardMsg) return;
+    const t = setTimeout(() => setCardMsg(""), 3500);
+    return () => clearTimeout(t);
+  }, [cardMsg]);
+
+  /** O Claude lê a nota e cria cards novos (sem repetir os que já existem). */
+  const generateCards = async (focus = "") => {
+    const n = noteRef.current;
+    if (!n || generatingCards) return;
+    const content = noteTextForCards(n.blocks);
+    if (!content.trim()) {
+      setCardMsg("A nota ainda não tem texto para virar card.");
+      return;
+    }
+    setGeneratingCards(true);
+    // o bloco aparece já, para mostrar que está gerando
+    if (!n.blocks.some((b) => b.type === "cards")) update((cur) => ({ ...cur, blocks: addCardsToBlocks(cur.blocks, (c) => c, newBlockId).blocks }));
+    try {
+      const existing = cardsOfNote(n).map(({ front, back }) => ({ front, back }));
+      const made = await cardsApi.generate({ title: n.title, tags: [...n.tags, ...inlineTagsOf(n.blocks)], content, existing, focus });
+      update((cur) => ({ ...cur, blocks: addCardsToBlocks(cur.blocks, (cards) => [...cards, ...made.map((c) => ({ id: newCardId(), ...c }))], newBlockId).blocks }));
+      setCardMsg(`${made.length} ${made.length === 1 ? "card criado" : "cards criados"} pelo Claude. Revise antes de exportar.`);
+    } catch (e) {
+      setSaveError(errorMessage(e));
+    } finally {
+      setGeneratingCards(false);
+    }
+  };
+
+  /** Texto selecionado na nota (no editor, com a marcação do Markdown). */
+  const selectedText = () => {
+    const a = document.activeElement as HTMLElement | null;
+    const cm = a?.closest?.(".cm-editor") as HTMLElement | null;
+    const v = (cm && bodyRef.current?.contains(cm) ? EditorView.findFromDOM(cm) : null) ?? lastMdView();
+    if (v && bodyRef.current?.contains(v.dom) && !v.state.selection.main.empty) {
+      const { from, to } = v.state.selection.main;
+      return v.state.sliceDoc(from, to).trim();
+    }
+    return (window.getSelection()?.toString() ?? "").trim();
+  };
+
+  /** Usa um trecho como pergunta (card novo) ou como resposta (do último card sem resposta). */
+  const cardFrom = (text: string, as: "front" | "back") => {
+    // sem a marcação de lista, título ou citação do começo das linhas ("3. ", "- ", "## ", "> ")
+    const t = text
+      .split("\n")
+      .map((l) => l.replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/, ""))
+      .join("\n")
+      .trim();
+    if (!t) {
+      setCardMsg("Selecione um trecho da nota primeiro.");
+      return;
+    }
+    let msg = "";
+    update((cur) => ({
+      ...cur,
+      blocks: addCardsToBlocks(
+        cur.blocks,
+        (cards) => {
+          if (as === "front") {
+            msg = "Pergunta adicionada. Agora selecione a resposta.";
+            return [...cards, { id: newCardId(), front: t, back: "" }];
+          }
+          const i = cards.map((c) => !c.back.trim()).lastIndexOf(true);
+          if (i < 0) {
+            msg = "Resposta adicionada num card novo. Falta a pergunta.";
+            return [...cards, { id: newCardId(), front: "", back: t }];
+          }
+          msg = `Resposta adicionada ao card ${i + 1}.`;
+          return cards.map((c, j) => (j === i ? { ...c, back: t } : c));
+        },
+        newBlockId,
+      ).blocks,
+    }));
+    setCardMsg(msg);
+  };
+  const cardFromRef = useRef(cardFrom);
+  cardFromRef.current = cardFrom;
+  const selectedTextRef = useRef(selectedText);
+  selectedTextRef.current = selectedText;
+
+  // atalhos "usar como pergunta/resposta" (KeymapLayer)
+  useEffect(() => {
+    const onCard = (e: Event) => {
+      const mine = bodyRef.current?.contains(document.activeElement);
+      if (compact ? !mine : !mine && (!isActiveRef.current || document.activeElement?.closest("[data-note-body]"))) return;
+      cardFromRef.current(selectedTextRef.current(), (e as CustomEvent<"front" | "back">).detail);
+    };
+    const onGen = () => isActiveRef.current && !compact && generateCardsRef.current();
+    window.addEventListener("notes-lab:card", onCard);
+    window.addEventListener("notes-lab:generate-cards", onGen);
+    return () => {
+      window.removeEventListener("notes-lab:card", onCard);
+      window.removeEventListener("notes-lab:generate-cards", onGen);
+    };
+  }, [compact]);
+  const generateCardsRef = useRef(generateCards);
+  generateCardsRef.current = generateCards;
+
+  /** Exporta os cards desta nota (baralho com o nome da nota). */
+  const exportNoteCards = async () => {
+    const n = noteRef.current;
+    if (!n) return;
+    const tags = [...n.tags, ...inlineTagsOf(n.blocks)];
+    const cards = cardsOfNote(n).filter((c) => c.front.trim() && c.back.trim());
+    if (!cards.length) return setCardMsg("Nenhum card completo para exportar.");
+    try {
+      const path = await cardsApi.export(deckName(folderOf(n.path) ? `${folderOf(n.path)}/${n.title}` : n.title), "apkg", cards.map((c) => ({ ...c, source: n.title, tags })));
+      if (path) setCardMsg(`${cards.length} ${cards.length === 1 ? "card exportado" : "cards exportados"} para ${path.split("/").pop()}. Abra o arquivo no Anki.`);
+    } catch (e) {
+      setSaveError(errorMessage(e));
+    }
+  };
+
   const onContextMenu = (e: React.MouseEvent) => {
     const t = e.target as Element;
     if (t.closest(".excalidraw, .xterm")) return;
@@ -446,7 +568,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
       id = els.filter((el) => el.getBoundingClientRect().top < e.clientY).pop()?.dataset.blockId ?? null;
     }
     if (id) lastBlock.current = id;
-    setMenu({ x: e.clientX, y: e.clientY, blockId: id, copy: window.getSelection()?.toString() ?? "" });
+    setMenu({ x: e.clientX, y: e.clientY, blockId: id, copy: selectedText() });
   };
 
   const menuItems = (m: { blockId: string | null; copy: string }): MenuItem[] => {
@@ -459,7 +581,14 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
     const i = m.blockId && n ? n.blocks.findIndex((b) => b.id === m.blockId) : -1;
     const items: MenuItem[] = [];
     if (m.copy) {
-      items.push({ label: "Copiar", icon: <Copy className="size-3.5" />, hint: "Ctrl C", onClick: () => copyText(m.copy) }, "sep");
+      items.push(
+        { label: "Copiar", icon: <Copy className="size-3.5" />, hint: "Ctrl C", onClick: () => copyText(m.copy) },
+        "sep",
+        { label: "Usar como pergunta de um card", icon: <Layers className="size-3.5" />, hint: hint("cardQuestion"), onClick: () => cardFrom(m.copy, "front") },
+        { label: "Usar como resposta do card", icon: <Layers className="size-3.5" />, hint: hint("cardAnswer"), onClick: () => cardFrom(m.copy, "back") },
+        { label: "Gerar cards sobre este trecho", icon: <Sparkles className="size-3.5" />, onClick: () => generateCards(m.copy) },
+        "sep",
+      );
     }
     items.push(
       { label: "Texto abaixo", icon: <Type className="size-3.5" />, hint: hint("blockText"), onClick: ins("markdown", "below") },
@@ -842,6 +971,8 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
   const folder = folderOf(note.path);
 
   const moreItems: MenuItem[] = [
+    { label: "Gerar cards do Anki com o Claude", icon: <Layers className="size-3.5" />, onClick: () => generateCards() },
+    ...(cardsOfNote(note).length ? [{ label: "Exportar os cards desta nota", icon: <Layers className="size-3.5" />, onClick: exportNoteCards } as MenuItem] : []),
     { label: "Rodar tudo", icon: <ListVideo className="size-3.5" />, hint: "Ctrl Shift Enter", onClick: runAll },
     { label: "Terminal na pasta da nota", icon: <SquareTerminal className="size-3.5" />, onClick: () => openTerminal(note.envId, folderOf(note.fullPath)) },
     { label: "Mover para…", icon: <FolderInput className="size-3.5" />, onClick: () => setMoving(true) },
@@ -1065,6 +1196,15 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
                     {b.type === "drawing" && (
                       <DrawingBlock content={b.content} autoFocus={focused} onChange={(content) => updateBlock(b.id, { content })} />
                     )}
+                    {b.type === "cards" && (
+                      <CardsBlock
+                        content={b.content}
+                        onChange={(content) => updateBlock(b.id, { content })}
+                        onGenerate={compact ? undefined : () => generateCards()}
+                        generating={generatingCards}
+                        onExport={exportNoteCards}
+                      />
+                    )}
                   </div>
                 </div>
               );
@@ -1072,6 +1212,13 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
           </div>
         </div>
       </div>
+      {cardMsg && !deleted && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-10 z-30 flex justify-center">
+          <div role="status" className="pointer-events-auto flex min-h-[42px] max-w-[90%] items-center gap-2.5 rounded-lg border border-line-strong bg-raise px-4 py-2 text-[13px] text-text shadow-xl shadow-black/40">
+            <Layers className="size-4 shrink-0 text-link" /> {cardMsg}
+          </div>
+        </div>
+      )}
       {deleted && (
         <div className="pointer-events-none absolute inset-x-0 bottom-10 z-30 flex justify-center">
           <div role="status" className="pointer-events-auto flex h-[42px] items-center gap-4 rounded-lg border border-line-strong bg-raise pr-2 pl-4 shadow-xl shadow-black/40">
