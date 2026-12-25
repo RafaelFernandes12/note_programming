@@ -1,6 +1,6 @@
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { Loader2, ZoomIn, ZoomOut } from "lucide-react";
+import { Loader2, ZoomIn, ZoomOut, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/api";
 
@@ -62,6 +62,8 @@ export default function PdfViewer({ url, storeKey }: { url: string; storeKey: st
     }
   };
 
+  const goPage = (n: number) => scroller.current?.querySelector(`[data-page="${n}"]`)?.scrollIntoView({ block: "start" });
+
   const setZ = (z: number) => {
     const v = Math.min(3, Math.max(0.4, Math.round(z * 10) / 10));
     setZoom(v);
@@ -70,23 +72,29 @@ export default function PdfViewer({ url, storeKey }: { url: string; storeKey: st
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b border-line px-3 py-1 text-xs text-muted">
-        <span>{doc ? `página ${page} de ${doc.numPages}` : "PDF"}</span>
-        <span className="flex-1" />
-        <button className="rounded p-1 hover:bg-raise" onClick={() => setZ(zoom - 0.1)} title="Diminuir">
-          <ZoomOut className="size-3.5" />
+      <div className="flex h-10 shrink-0 items-center gap-1 px-3 text-[13px] text-muted">
+        <button className="ob-icon disabled:opacity-40" onClick={() => goPage(page - 1)} disabled={!doc || page <= 1} title="Página anterior" aria-label="Página anterior">
+          <ChevronLeft className="size-4" />
         </button>
-        <button className="w-10 rounded hover:bg-raise" onClick={() => setZ(1)} title="Largura da tela">
+        <span>{doc ? `Página ${page} de ${doc.numPages}` : "PDF"}</span>
+        <button className="ob-icon disabled:opacity-40" onClick={() => goPage(page + 1)} disabled={!doc || page >= doc.numPages} title="Próxima página" aria-label="Próxima página">
+          <ChevronRight className="size-4" />
+        </button>
+        <span className="flex-1" />
+        <button className="ob-icon" onClick={() => setZ(zoom - 0.1)} title="Diminuir" aria-label="Diminuir">
+          <ZoomOut className="size-4" />
+        </button>
+        <button className="h-7 min-w-11 rounded px-1 hover:bg-hover hover:text-text" onClick={() => setZ(1)} title="Largura do painel">
           {Math.round(zoom * 100)}%
         </button>
-        <button className="rounded p-1 hover:bg-raise" onClick={() => setZ(zoom + 0.1)} title="Aumentar">
-          <ZoomIn className="size-3.5" />
+        <button className="ob-icon" onClick={() => setZ(zoom + 0.1)} title="Aumentar" aria-label="Aumentar">
+          <ZoomIn className="size-4" />
         </button>
       </div>
-      <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-auto bg-raise/60">
-        {error && <p className="p-4 text-sm text-red">Não foi possível abrir o PDF: {error}</p>}
+      <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-auto bg-raise pt-1">
+        {error && <p className="p-4 text-[13px] text-red">Não foi possível abrir o PDF: {error}</p>}
         {!doc && !error && (
-          <p className="flex items-center gap-2 p-4 text-sm text-faint">
+          <p className="flex items-center gap-2 p-4 text-[13px] text-muted">
             <Loader2 className="size-4 animate-spin" /> Abrindo…
           </p>
         )}
