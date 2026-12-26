@@ -76,8 +76,8 @@ export default function EnvironmentsPage() {
       />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1064px] px-8 pt-6 pb-16">
-          <div className="flex items-start gap-6">
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+            <div className="min-w-[260px] flex-1">
               <h1 className="text-[26px] leading-8 font-bold tracking-[-0.015em] text-text">Ambientes</h1>
               <p className="mt-2 max-w-[640px] text-[14px] leading-[21px] text-muted">
                 Onde o código das notas roda. Cada um liga quando você abre uma nota dele e desliga quando ninguém mais usa. Se você ligar
@@ -89,8 +89,8 @@ export default function EnvironmentsPage() {
             </Button>
           </div>
 
-          <div role="table" aria-label="Ambientes" className="mt-8">
-            <div role="row" className="grid grid-cols-[minmax(170px,1.15fr)_minmax(150px,1.2fr)_minmax(110px,1fr)_52px_auto] items-center gap-x-4 h-8 border-b border-line text-[12px] text-faint">
+          <div role="table" aria-label="Ambientes" className="@container mt-8">
+            <div role="row" className="grid grid-cols-[minmax(130px,1.15fr)_minmax(110px,1.2fr)_minmax(80px,1fr)_44px_212px] items-center gap-x-3 @max-[720px]:grid-cols-[minmax(120px,1.15fr)_minmax(100px,1.2fr)_minmax(70px,1fr)_40px_136px] h-8 border-b border-line text-[12px] text-faint">
               <span role="columnheader">Nome</span>
               <span role="columnheader">Origem</span>
               <span role="columnheader">Rede</span>
@@ -291,7 +291,7 @@ function EnvRow({ env, noteCount, usage }: { env: Environment; noteCount: number
 
   return (
     <div role="row" className="border-b border-line">
-      <div className="grid grid-cols-[minmax(170px,1.15fr)_minmax(150px,1.2fr)_minmax(110px,1fr)_52px_auto] items-center gap-x-4 min-h-[66px] py-3" onDoubleClick={() => setOpen((o) => !o)}>
+      <div className="grid grid-cols-[minmax(130px,1.15fr)_minmax(110px,1.2fr)_minmax(80px,1fr)_44px_212px] items-center gap-x-3 @max-[720px]:grid-cols-[minmax(120px,1.15fr)_minmax(100px,1.2fr)_minmax(70px,1fr)_40px_136px] min-h-[66px] py-3" onDoubleClick={() => setOpen((o) => !o)}>
         <div role="cell" className="flex min-w-0 items-start gap-3">
           <EnvIcon kind={env.kind} className="mt-0.5 size-[18px] text-muted" />
           <div className="min-w-0">
@@ -330,15 +330,19 @@ function EnvRow({ env, noteCount, usage }: { env: Environment; noteCount: number
         </div>
         <div role="cell" className="flex items-center justify-end gap-1.5">
           {env.kind === "vbox" ? (
-            <Button onClick={() => envApi.showScreen(env.id).catch((e) => setError(errorMessage(e)))} disabled={env.status === "deleting"} title="Abre a tela na janela do VirtualBox">
+            <Button className="@max-[720px]:hidden" onClick={() => envApi.showScreen(env.id).catch((e) => setError(errorMessage(e)))} disabled={env.status === "deleting"} title="Abre a tela na janela do VirtualBox">
               Tela
             </Button>
           ) : env.kind === "vm" ? (
-            <Button onClick={() => navigate(`/screen/${env.id}`)} disabled={env.status === "deleting"}>
+            <Button className="@max-[720px]:hidden" onClick={() => navigate(`/screen/${env.id}`)} disabled={env.status === "deleting"}>
               Tela
             </Button>
           ) : (
-            env.status === "running" && <Button onClick={() => openTerminal(env.id, "/workspace/notes")}>Terminal</Button>
+            env.status === "running" && (
+              <Button className="@max-[720px]:hidden" onClick={() => openTerminal(env.id, "/workspace/notes")}>
+                Terminal
+              </Button>
+            )
           )}
           {env.status === "error" ? (
             <Button onClick={() => envApi.start(env.id)}>Tentar de novo</Button>

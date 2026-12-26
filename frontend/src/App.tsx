@@ -120,10 +120,38 @@ function useEnvsInUse() {
   }, [key]);
 }
 
+/**
+ * Janela estreita (o mínimo é 900×600): se a área central ficaria com menos de
+ * MIN_CENTER px, recolhe o painel direito e depois a lateral, como o Obsidian.
+ */
+const MIN_CENTER = 480;
+function useAutoCollapse() {
+  const { leftOpen, setLeftOpen, rightOpen, setRightOpen } = useData();
+  useEffect(() => {
+    const width = (key: string, def: number) => {
+      try {
+        return Number(JSON.parse(localStorage.getItem(key) ?? "null")) || def;
+      } catch {
+        return def;
+      }
+    };
+    const check = () => {
+      const center = window.innerWidth - 44 - (leftOpen ? width("sidebar.width", 272) : 0) - (rightOpen ? width("right.width", 300) : 0);
+      if (center >= MIN_CENTER) return;
+      if (rightOpen) setRightOpen(false);
+      else if (leftOpen && window.innerWidth - 44 < MIN_CENTER + 200) setLeftOpen(false);
+    };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, [leftOpen, rightOpen, setLeftOpen, setRightOpen]);
+}
+
 function Layout() {
   const { leftOpen } = useData();
   useWindowDrops();
   useEnvsInUse();
+  useAutoCollapse();
   return (
     <div className="relative flex h-full">
       <Ribbon />

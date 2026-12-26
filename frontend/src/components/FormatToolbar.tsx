@@ -94,7 +94,7 @@ export default function FormatToolbar({ bodyRef }: { bodyRef: RefObject<HTMLElem
           setMenu({ x: r.left, y: r.bottom + 4, items: headings });
         }}
       >
-        H<span className="text-[9px]">n</span>
+        H<span className="text-[12px] font-normal">n</span>
       </button>
       <span className="sep" />
       {btn("fmtBold", <Bold className={ic} />, "Negrito")}

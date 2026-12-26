@@ -336,7 +336,7 @@ function NotePicker({ exclude, onClose, onPick }: { exclude: string; onClose: ()
           {list.map((n) => (
             <button key={n.id} onClick={() => onPick(n.id)} className="block w-full rounded px-2 py-1.5 text-left hover:bg-raise">
               <div className="truncate text-sm text-text">{n.title}</div>
-              <div className="truncate text-[11px] text-faint">
+              <div className="truncate text-[12px] text-faint">
                 {envById.get(n.envId)?.name} · {n.path}
               </div>
             </button>
