@@ -21,7 +21,7 @@ import {
 import { useTabs } from "../lib/tabs";
 import NoteEditor from "./NoteEditor";
 import StatusBar from "./StatusBar";
-import TabBar from "./TabBar";
+import TabBar, { TabCurves } from "./TabBar";
 import { ContextMenu, type MenuItem } from "./ui";
 import { WINDOW_CONTROLS_WIDTH } from "./WindowControls";
 
@@ -381,7 +381,7 @@ function SplitGroup({ rightOpen }: { rightOpen: boolean }) {
       />
       {/* barra de abas do grupo, igual à principal */}
       <div
-        className={`ob-bg-2 drag-region flex h-10 shrink-0 items-end gap-0 px-1 ${overBar ? "bg-accent/10" : ""}`}
+        className={`drag-region relative flex h-10 shrink-0 items-end bg-chrome pl-3 ${overBar ? "bg-accent-soft" : ""}`}
         style={{ paddingRight: side === "right" && !rightOpen ? WINDOW_CONTROLS_WIDTH + 4 : undefined }}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes(TAB_DRAG) || e.dataTransfer.types.includes(VAULT_DRAG)) {
@@ -408,14 +408,8 @@ function SplitGroup({ rightOpen }: { rightOpen: boolean }) {
           }
         }}
       >
-        {side === "left" && (
-          <div className="flex h-full shrink-0 items-center">
-            <button className="ob-icon p-1.5" onClick={() => setLeftOpen((o) => !o)} title={`${leftOpen ? "Esconder" : "Mostrar"} a barra esquerda (${formatCombo("Ctrl+B")})`}>
-              <PanelLeft className="size-4" />
-            </button>
-          </div>
-        )}
-        <div className="flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto pl-1">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-line" />
+        <div className="flex h-full min-w-0 flex-1 items-end overflow-x-auto overflow-y-hidden px-2.5" style={{ scrollbarWidth: "none" }}>
           {split.tabs.map((t) => {
             const p = curOf(t);
             const active = t.key === split.active;
@@ -463,39 +457,51 @@ function SplitGroup({ rightOpen }: { rightOpen: boolean }) {
                   });
                 }}
                 title={titleOf(p)}
-                className={`ob-tab group relative flex h-8 max-w-56 min-w-28 shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md pr-1 pl-2.5 text-[12.5px] ${
-                  active ? "active" : ""
+                role="tab"
+                aria-selected={active}
+                className={`ob-tab group relative flex h-[33px] min-w-0 cursor-pointer items-center gap-1.5 text-[13px] ${
+                  active ? "active z-10 shrink-0 basis-[190px] pr-2 pl-3" : "shrink basis-[150px] pr-2 pl-4"
                 } ${active && !focused ? "unfocused" : ""} ${dragging === t.key ? "opacity-50" : ""}`}
               >
-                {it?.kind === "file" ? <File className="size-3.5 shrink-0" /> : <FileText className="size-3.5 shrink-0" />}
-                <span className="min-w-0 flex-1 truncate">{titleOf(p)}</span>
+                {active && <TabCurves />}
+                <span className={active ? "text-muted" : "text-faint"}>
+                  {it?.kind === "file" ? (
+                    /\.pdf$/i.test(it.rel) ? <FileText className="size-3.5 shrink-0 text-red" /> : <File className="size-3.5 shrink-0" />
+                  ) : (
+                    <FileText className="size-3.5 shrink-0" />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 truncate leading-[33px]">{titleOf(p)}</span>
                 <button
                   onClick={(e) => (e.stopPropagation(), actions.closeTab(t.key))}
-                  className={`rounded p-0.5 text-faint hover:bg-[var(--ob-active)] hover:text-text ${active ? "" : "opacity-0 group-hover:opacity-100"}`}
+                  className={`flex size-5 shrink-0 items-center justify-center rounded text-muted hover:bg-hover hover:text-text ${active ? "" : "opacity-0 group-hover:opacity-100"}`}
                   title="Fechar"
+                  aria-label="Fechar aba"
                 >
-                  <X className="size-3" />
+                  <X className="size-3.5" />
                 </button>
               </div>
             );
           })}
-          <button className="ob-icon mb-1 ml-0.5 shrink-0 p-1" onClick={() => actions.addTab("")} title="Nova aba neste grupo">
-            <Plus className="size-4" />
-          </button>
+          <div className="flex h-[33px] shrink-0 items-center pl-1.5">
+            <button className="ob-icon" onClick={() => actions.addTab("")} title="Nova aba neste grupo" aria-label="Nova aba neste grupo">
+              <Plus className="size-4" />
+            </button>
+          </div>
         </div>
         {side === "right" && (
-          <div className="flex h-full shrink-0 items-center">
-            <button className="ob-icon p-1.5" onClick={() => setRightOpen((o) => !o)} title={`${rightOpen ? "Esconder" : "Mostrar"} o painel direito (${formatCombo("Ctrl+Alt+B")})`}>
+          <div className="flex h-10 shrink-0 items-center pr-1.5">
+            <button className={`ob-icon ${rightOpen ? "active" : ""}`} onClick={() => setRightOpen((o) => !o)} title={`${rightOpen ? "Esconder" : "Mostrar"} o painel direito (${formatCombo("Ctrl+Alt+B")})`} aria-label="Mostrar ou esconder o painel">
               <PanelRight className="size-4" />
             </button>
           </div>
         )}
       </div>
-      <div className="ob-bg min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-hidden bg-bg">
         {!item ? (
           <NewTab onPick={(p) => actions.go(p)} />
         ) : path === pathname ? (
-          <p className="p-6 text-sm text-faint">Esta nota já está aberta no outro grupo.</p>
+          <p className="p-6 text-[13px] text-muted">Esta nota já está aberta no outro grupo.</p>
         ) : item.kind === "note" ? (
           notes.length === 0 || notes.some((n) => n.id === item.id) ? (
             <NoteEditor
@@ -507,10 +513,10 @@ function SplitGroup({ rightOpen }: { rightOpen: boolean }) {
               onDeleted={() => actions.closeTab(tab.key)}
             />
           ) : (
-            <p className="p-6 text-sm text-faint">A nota não existe mais.</p>
+            <p className="p-6 text-[13px] text-muted">A nota não existe mais.</p>
           )
         ) : (
-          <FileView key={item.rel} rel={item.rel} />
+          <FileView key={item.rel} rel={item.rel} nav={nav} />
         )}
       </div>
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
@@ -536,7 +542,7 @@ function NewTab({ onPick }: { onPick: (path: string) => void }) {
   }, [notes, files, q]);
   return (
     <div className="mx-auto flex h-full max-w-md flex-col px-6 pt-16">
-      <div className="ob-border flex items-center gap-2 rounded-md border bg-[var(--ob-bg-2)] px-2.5">
+      <div className="flex h-[30px] items-center gap-1.5 rounded-[5px] border border-line-strong bg-raise px-2 focus-within:border-accent">
         <Search className="size-4 text-faint" />
         <input
           autoFocus
@@ -544,7 +550,7 @@ function NewTab({ onPick }: { onPick: (path: string) => void }) {
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && list[0] && onPick(list[0].path)}
           placeholder="Abrir nota ou arquivo…"
-          className="h-9 flex-1 bg-transparent text-sm outline-none placeholder:text-faint"
+          className="h-full flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-faint"
         />
       </div>
       <div className="mt-2 min-h-0 flex-1 overflow-y-auto pb-6">
@@ -552,7 +558,7 @@ function NewTab({ onPick }: { onPick: (path: string) => void }) {
           <button
             key={it.key}
             onClick={() => onPick(it.path)}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-text hover:bg-[var(--ob-hover)]"
+            className="flex h-8 w-full items-center gap-2 rounded px-2.5 text-left text-[13px] text-text hover:bg-hover"
           >
             {it.file ? <File className="size-3.5 shrink-0 text-faint" /> : <FileText className="size-3.5 shrink-0 text-faint" />}
             <span className="truncate">{it.label}</span>

@@ -32,7 +32,7 @@ function toggleMax() {
 }
 
 /** Curvas nos cantos de baixo da aba ativa, que a "encaixam" no conteúdo (como no Obsidian). */
-function TabCurves() {
+export function TabCurves() {
   return (
     <>
       <svg width="10" height="10" viewBox="0 0 10 10" className="pointer-events-none absolute bottom-0 -left-2.5">
