@@ -13,6 +13,7 @@ import (
 	"notes_lab/internal/bus"
 	"notes_lab/internal/claude"
 	"notes_lab/internal/config"
+	"notes_lab/internal/dictation"
 	"notes_lab/internal/env"
 	"notes_lab/internal/files"
 	"notes_lab/internal/gitsync"
@@ -38,7 +39,9 @@ type App struct {
 	Files    *files.Service
 	Lab      *labsrv.Service
 	Claude   *claude.Service
-	Sync     *gitsync.Service
+	// Ditado: fala para texto com Whisper e limpeza pelo Claude Haiku.
+	Dictation *dictation.Service
+	Sync      *gitsync.Service
 }
 
 func NewApp() (*App, error) {
@@ -113,22 +116,24 @@ func NewApp() (*App, error) {
 	term := terminal.NewService(mgr, b)
 	cl := claude.NewService(b, paths.Vault)
 	gs := gitsync.NewService(b, paths.Vault, paths.Root)
+	dict := dictation.NewService(b, paths.Root, cl.Bin)
 	terminal.ClaudeBin = cl.Bin
 	mgr.SetBusyCheck(func(id string) bool { return run.BusyEnv(id) || term.BusyEnv(id) })
 	return &App{
-		Paths:    paths,
-		Bus:      b,
-		Store:    st,
-		Mgr:      mgr,
-		Vault:    v,
-		Notes:    notes.NewService(v),
-		Envs:     env.NewService(mgr),
-		Runner:   run,
-		Terminal: term,
-		Files:    files.NewService(mgr, b),
-		Lab:      labsrv.NewService(lab),
-		Claude:   cl,
-		Sync:     gs,
+		Paths:     paths,
+		Bus:       b,
+		Store:     st,
+		Mgr:       mgr,
+		Vault:     v,
+		Notes:     notes.NewService(v),
+		Envs:      env.NewService(mgr),
+		Runner:    run,
+		Terminal:  term,
+		Files:     files.NewService(mgr, b),
+		Lab:       labsrv.NewService(lab),
+		Claude:    cl,
+		Dictation: dict,
+		Sync:      gs,
 	}, nil
 }
 
@@ -215,6 +220,7 @@ func (a *App) shutdown(ctx context.Context) {
 	a.Runner.Shutdown()
 	a.Terminal.Shutdown()
 	a.Claude.Shutdown()
+	a.Dictation.Shutdown()
 	a.Sync.Shutdown() // último envio para o GitHub (se o sync automático estiver ligado)
 	a.Mgr.StopAutoStarted()
 	a.Vault.Close()

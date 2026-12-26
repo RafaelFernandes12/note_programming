@@ -46,6 +46,7 @@ func main() {
 			app.Lab,
 			app.Claude,
 			app.Sync,
+			app.Dictation,
 		},
 	})
 	if err != nil {
