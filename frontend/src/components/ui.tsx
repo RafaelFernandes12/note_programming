@@ -167,7 +167,7 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
                 it.onClick();
               }}
               role="menuitem"
-              className={`flex h-7 w-full items-center gap-2.5 rounded px-2 text-left hover:bg-hover focus-visible:bg-hover disabled:opacity-40 ${it.danger ? "text-red" : "text-text"}`}
+              className={`flex h-7 w-full items-center gap-2.5 rounded px-2 text-left disabled:opacity-40 ${it.danger ? "text-red hover:bg-red-soft focus-visible:bg-red-soft" : "text-text hover:bg-hover focus-visible:bg-hover"}`}
             >
               <span className={`flex size-4 items-center justify-center ${it.danger ? "text-red" : "text-muted"}`}>{it.icon}</span>
               <span className="flex-1">{it.label}</span>
@@ -191,7 +191,7 @@ export function Button({ variant = "subtle", size = "md", className = "", childr
     primary: "bg-fill font-medium text-white hover:bg-accent disabled:opacity-50",
     subtle: "bg-raise text-text hover:bg-line-strong disabled:opacity-50",
     ghost: "text-muted hover:text-text hover:bg-hover disabled:opacity-40",
-    danger: "bg-raise text-red hover:bg-line-strong disabled:opacity-50",
+    danger: "bg-raise text-red hover:bg-red-soft disabled:opacity-50",
   }[variant];
   const s = size === "sm" ? "h-7 px-2.5 text-[12px] gap-1" : "h-[30px] px-3 text-[13px] gap-1.5";
   return (

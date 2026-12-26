@@ -1076,7 +1076,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
         <div className="pointer-events-none absolute inset-x-0 bottom-10 z-30 flex justify-center">
           <div role="status" className="pointer-events-auto flex h-[42px] items-center gap-4 rounded-lg border border-line-strong bg-raise pr-2 pl-4 shadow-xl shadow-black/40">
             <span className="text-[13px] text-text">Bloco excluído</span>
-            <button onClick={undoRemove} className="flex h-7 items-center gap-1.5 rounded px-2 text-[13px] font-medium text-link hover:bg-hover">
+            <button onClick={undoRemove} className="flex h-7 items-center gap-1.5 rounded px-2 text-[13px] font-medium text-link hover:underline">
               <Undo2 className="size-3.5" /> Desfazer
             </button>
           </div>
