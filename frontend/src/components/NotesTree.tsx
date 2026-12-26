@@ -32,7 +32,7 @@ import { folderOf, useData, usePersistent } from "../lib/data";
 import { mediaKind } from "../lib/side";
 import { useTabs } from "../lib/tabs";
 import type { NoteSummary } from "../lib/types";
-import { confirmDialog, promptDialog } from "./dialog";
+import { confirmDeleteNote, confirmDialog, promptDialog } from "./dialog";
 import { useSplitActions } from "./SplitView";
 import { useSync } from "../lib/sync";
 import { ContextMenu, EnvIcon, kindLabel, STATUS_LABEL, Modal, StatusDot, type MenuItem } from "./ui";
@@ -271,7 +271,7 @@ export default function NotesTree() {
     run(async () => {
       const count = countNotes(node);
       const { ok } = await confirmDialog({
-        title: `Excluir a pasta "${node.name}"?`,
+        title: `Excluir a pasta ${node.name}?`,
         message: (
           <p>
             A pasta será apagada com tudo dentro
@@ -291,7 +291,7 @@ export default function NotesTree() {
 
   const deleteFile = (path: string) =>
     run(async () => {
-      const { ok } = await confirmDialog({ title: `Excluir "${baseName(path)}"?`, confirmLabel: "Excluir", danger: true });
+      const { ok } = await confirmDialog({ title: `Excluir ${baseName(path)}?`, message: <p>O arquivo é apagado do cofre. Não dá para desfazer.</p>, confirmLabel: "Excluir arquivo", danger: true });
       if (!ok) return;
       await notesApi.deletePath(path);
       if (currentFile === path) navigate("/");
@@ -299,8 +299,7 @@ export default function NotesTree() {
 
   const deleteNote = (n: NoteSummary) =>
     run(async () => {
-      const { ok } = await confirmDialog({ title: `Excluir a nota "${n.title}"?`, confirmLabel: "Excluir", danger: true });
-      if (!ok) return;
+      if (!(await confirmDeleteNote(n.id, n.title))) return;
       await notesApi.remove(n.id);
       if (n.id === currentId) navigate("/");
     });

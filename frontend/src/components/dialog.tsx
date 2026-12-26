@@ -2,6 +2,7 @@
 // de window.confirm/prompt (que nem sempre existem no webview do Wails).
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { notesApi } from "../lib/api";
 import { Button, inputClass, Modal } from "./ui";
 
 interface ConfirmOptions {
@@ -97,4 +98,28 @@ function Prompt(p: { title: string; initial: string; placeholder: string; done: 
       </div>
     </Modal>
   );
+}
+
+/** Confirmação de excluir nota, dizendo quantas notas apontam para ela. */
+export async function confirmDeleteNote(id: string, title: string): Promise<boolean> {
+  let links = 0;
+  try {
+    links = (await notesApi.backlinks(id)).length;
+  } catch {
+    // sem contagem: pergunta do mesmo jeito
+  }
+  const { ok } = await confirmDialog({
+    title: `Excluir ${title}?`,
+    message: (
+      <>
+        {links > 0 && (
+          <p>{links === 1 ? "1 nota aponta para ela, e esse link vai ficar sem destino." : `${links} notas apontam para ela, e esses links vão ficar sem destino.`}</p>
+        )}
+        <p>Não dá para desfazer.</p>
+      </>
+    ),
+    confirmLabel: "Excluir nota",
+    danger: true,
+  });
+  return ok;
 }

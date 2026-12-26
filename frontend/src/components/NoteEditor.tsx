@@ -30,7 +30,7 @@ import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
 import CodeBlock from "./blocks/CodeBlock";
 import DrawingBlock from "./blocks/DrawingBlock";
 import MarkdownBlock from "./blocks/MarkdownBlock";
-import { confirmDialog } from "./dialog";
+import { confirmDeleteNote } from "./dialog";
 import FileViewer from "./FileViewer";
 import { EnvPicker, FolderPicker } from "./NotesTree";
 import { ContextMenu, EnvChip, kindLabel, Notice, StatusDot, STATUS_LABEL, type MenuItem } from "./ui";
@@ -567,8 +567,7 @@ export default function NoteEditor({ id, compact, onOpenNote, split, nav, onDele
   // ------------------------------------------------------------ ações da nota
   const deleteNote = async () => {
     if (!note) return;
-    const { ok } = await confirmDialog({ title: `Excluir a nota "${note.title}"?`, confirmLabel: "Excluir", danger: true });
-    if (!ok) return;
+    if (!(await confirmDeleteNote(note.id, note.title))) return;
     dirty.current = false;
     pendingSaves.delete(note.id);
     await notesApi.remove(note.id);
