@@ -1,4 +1,5 @@
 // Carregado sob demanda (React.lazy): o Excalidraw é grande.
+import { WINDOW_CONTROLS_WIDTH } from "../WindowControls";
 import { Excalidraw } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { useRef } from "react";
@@ -16,15 +17,16 @@ export default function ExcalidrawEditor({ content, onDone, onCancel }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-bg">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
-        <span className="text-sm text-muted">Desenho</span>
+      {/* espaço à direita para os botões da janela, que ficam por cima de tudo */}
+      <div className="drag-region flex h-10 shrink-0 items-center gap-2 border-b border-line pl-3" style={{ paddingRight: WINDOW_CONTROLS_WIDTH + 8 }}>
+        <span className="text-[13px] text-muted">Desenho</span>
         <div className="ml-auto flex gap-2">
-          <button onClick={onCancel} className="h-7 rounded-md px-3 text-sm text-muted hover:bg-raise hover:text-text">
+          <button onClick={onCancel} className="h-[30px] rounded-[5px] bg-raise px-3 text-[13px] text-text hover:bg-line-strong">
             Descartar
           </button>
           <button
             onClick={() => onDone(serializeScene(latest.current))}
-            className="h-7 rounded-md bg-fill px-3 text-sm font-medium text-white hover:bg-accent"
+            className="h-[30px] rounded-[5px] bg-fill px-3 text-[13px] font-medium text-white hover:bg-accent"
           >
             Concluir
           </button>
