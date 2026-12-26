@@ -30,6 +30,30 @@ import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { formatCombo, keysFor } from "../lib/commands";
 import { lastMdView, onLastMdView, runFormat } from "../lib/mdFormat";
 import { ContextMenu, type MenuItem } from "./ui";
+import { Mic, MicOff } from "lucide-react";
+import { useDictation } from "../lib/dictation";
+
+/** Microfone do ditado: aperta para falar, aperta de novo para inserir no cursor. */
+function DictateButton({ ic }: { ic: string }) {
+  const d = useDictation();
+  const k = keysFor("dictate")[0];
+  const on = d.state === "recording" || d.state === "starting";
+  const busy = d.state === "transcribing" || d.state === "cleaning";
+  return (
+    <button
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => d.toggle("button")}
+      onContextMenu={(e) => (e.preventDefault(), d.setSettingsOpen(true))}
+      disabled={busy}
+      aria-pressed={on}
+      title={`${on ? "Inserir o que foi dito" : "Ditar"}${k ? ` (${formatCombo(k)}, segure e fale)` : ""} · botão direito: opções`}
+      aria-label="Ditar"
+      className={on ? "!bg-red-soft !text-red" : ""}
+    >
+      {on ? <MicOff className={ic} /> : <Mic className={ic} />}
+    </button>
+  );
+}
 
 /**
  * Barra de formatação acima da nota (como o plugin "Editing Toolbar" do
@@ -114,6 +138,8 @@ export default function FormatToolbar({ bodyRef }: { bodyRef: RefObject<HTMLElem
       {btn("fmtBullet", <List className={ic} />, "Lista")}
       {btn("fmtNumbered", <ListOrdered className={ic} />, "Lista numerada")}
       {btn("fmtQuote", <TextQuote className={ic} />, "Citação")}
+      <span className="sep" />
+      <DictateButton ic={ic} />
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </div>
   );

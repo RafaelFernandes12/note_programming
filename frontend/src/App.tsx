@@ -16,6 +16,8 @@ import { SplitArea } from "./components/SplitView";
 import WindowControls from "./components/WindowControls";
 import SyncDialog from "./components/SyncDialog";
 import { SyncProvider } from "./lib/sync";
+import { DictationProvider } from "./lib/dictation";
+import DictationOverlay from "./components/DictationOverlay";
 
 function App() {
   return (
@@ -23,8 +25,11 @@ function App() {
       <ClaudeProvider>
         <ActiveNoteProvider>
           <SyncProvider>
-            <Layout />
-            <SyncDialog />
+            <DictationProvider>
+              <Layout />
+              <SyncDialog />
+              <DictationOverlay />
+            </DictationProvider>
           </SyncProvider>
         </ActiveNoteProvider>
       </ClaudeProvider>

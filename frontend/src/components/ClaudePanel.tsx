@@ -1,10 +1,11 @@
-import { ArrowUp, Check, ChevronDown, ChevronRight, FilePen, History, Loader2, Lock, Plus, Square, SquareTerminal, Trash2, Wrench, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronRight, FilePen, History, Mic, Loader2, Lock, Plus, Square, SquareTerminal, Trash2, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { toolSummary, useClaude, type ChatMessage, type ClaudeMode, type Part } from "../lib/claude";
 import { useData } from "../lib/data";
 import { Notice, PanelHeader } from "./ui";
+import { useDictation } from "../lib/dictation";
 
 const MODES: { id: ClaudeMode; label: string; hint: string }[] = [
   { id: "plan", label: "Só lê", hint: "O Claude lê e responde, mas não altera nada" },
@@ -124,6 +125,7 @@ export default function ClaudePanel({ note, page }: { note?: { path: string; tit
               </select>
             </label>
             <span className="flex-1" />
+            <ChatMic />
             {busy ? (
               <button onClick={stop} className="flex size-7 items-center justify-center rounded-[5px] bg-raise text-text hover:bg-line-strong" title="Parar" aria-label="Parar">
                 <Square className="size-3.5" />
@@ -137,6 +139,25 @@ export default function ClaudePanel({ note, page }: { note?: { path: string; tit
         </div>
       </div>
     </div>
+  );
+}
+
+/** Microfone no chat: o texto ditado entra na caixa de mensagem. */
+function ChatMic() {
+  const d = useDictation();
+  const on = d.state === "recording" || d.state === "starting";
+  return (
+    <button
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => d.toggle("button")}
+      disabled={d.state === "transcribing" || d.state === "cleaning"}
+      className={`flex size-7 items-center justify-center rounded-[5px] disabled:opacity-40 ${on ? "bg-red-soft text-red" : "text-muted hover:bg-hover hover:text-text"}`}
+      title={on ? "Inserir o que foi dito" : "Ditar a mensagem"}
+      aria-label="Ditar a mensagem"
+      aria-pressed={on}
+    >
+      <Mic className="size-4" />
+    </button>
   );
 }
 
