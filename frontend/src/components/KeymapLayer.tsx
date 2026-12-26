@@ -143,6 +143,8 @@ export default function KeymapLayer() {
     shortcuts: () => setSettings(true),
     ...Object.fromEntries(Object.keys(FORMAT).map((id) => [id, () => void runFormat(id)])),
     toggleFormatBar: () => emit("notes-lab:toggle-format-bar"),
+    dictate: () => window.dispatchEvent(new CustomEvent("notes-lab:dictate", { detail: "key" })),
+    dictationSettings: () => window.dispatchEvent(new CustomEvent("notes-lab:dictation-settings")),
     sync: () => emit("notes-lab:sync-open"),
     syncNow: () => {
       syncApi.syncNow().catch(() => emit("notes-lab:sync-open")); // sem repositório: abre a configuração
@@ -176,6 +178,10 @@ export default function KeymapLayer() {
       }
       const id = byCombo.get(combo);
       if (!id) return;
+      if (e.repeat && id === "dictate") {
+        e.preventDefault(); // segurando o atalho do ditado: só o primeiro aperto conta
+        return;
+      }
       if (inTerm && !/Tab|Page|`/.test(combo)) return;
       if (inEditor && EDITOR_KEYS.has(combo)) return;
       e.preventDefault();

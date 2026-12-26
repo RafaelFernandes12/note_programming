@@ -80,6 +80,8 @@ export const COMMANDS: CommandDef[] = [
   { id: "panelChanges", label: "Painel direito: Alterações", group: "Painéis", keys: ["Ctrl+Alt+2"] },
   { id: "panelLinks", label: "Painel direito: Links", group: "Painéis", keys: ["Ctrl+Alt+3"] },
 
+  { id: "dictate", label: "Ditar (segure e fale; solte para inserir)", group: "Notas", keys: ["Ctrl+Shift+D"] },
+  { id: "dictationSettings", label: "Opções do ditado…", group: "App", keys: [] },
   { id: "sync", label: "Sincronização com o GitHub…", group: "App", keys: [] },
   { id: "syncNow", label: "Sincronizar com o GitHub agora", group: "App", keys: ["Ctrl+Alt+S"] },
   { id: "shortcuts", label: "Atalhos de teclado…", group: "App", keys: ["F1", "Ctrl+/"] },
