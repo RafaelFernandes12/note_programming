@@ -1,7 +1,8 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { ChevronDown, ChevronUp, Sparkles, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, Sparkles, X } from "lucide-react";
+import { useActiveNote } from "../lib/activeNote";
 import { useEffect, useRef, useState } from "react";
 import { errorMessage, terminalApi } from "../lib/api";
 import { HOST_PREFIX, useData } from "../lib/data";
@@ -9,7 +10,8 @@ import { useEvent } from "../lib/events";
 import { EnvIcon, StatusDot } from "./ui";
 
 export default function TerminalPanel() {
-  const { terminals, activeTerminal, terminalOpen, setActiveTerminal, setTerminalOpen, closeTerminal, envById } = useData();
+  const { terminals, activeTerminal, terminalOpen, setActiveTerminal, setTerminalOpen, closeTerminal, envById, openTerminal, defaultEnv } = useData();
+  const active = useActiveNote();
   const [height, setHeight] = useState(320);
 
   if (terminals.length === 0) return null;
@@ -27,9 +29,9 @@ export default function TerminalPanel() {
   };
 
   return (
-    <div className="flex shrink-0 flex-col border-t border-line bg-[#0c0c0e]" style={{ height: terminalOpen ? height : 34 }}>
-      {terminalOpen && <div onMouseDown={startDrag} className="h-1 shrink-0 cursor-row-resize hover:bg-accent/40" />}
-      <div className="flex h-8 shrink-0 items-center gap-1 overflow-x-auto px-2">
+    <div className="relative flex shrink-0 flex-col border-t border-line bg-term" style={{ height: terminalOpen ? height : 35 }}>
+      {terminalOpen && <div onMouseDown={startDrag} className="absolute inset-x-0 -top-0.5 z-10 h-1 cursor-row-resize hover:bg-accent/40" />}
+      <div className="flex h-[34px] shrink-0 items-center gap-1 overflow-x-auto bg-chrome pr-1.5 pl-2" style={{ scrollbarWidth: "none" }}>
         {terminals.map((t) => {
           const env = envById.get(t.envId);
           const active = t.key === activeTerminal;
@@ -40,10 +42,9 @@ export default function TerminalPanel() {
                 setActiveTerminal(t.key);
                 setTerminalOpen(true);
               }}
-              className={`flex h-6 cursor-pointer items-center gap-1.5 rounded px-2 text-xs ${active ? "bg-raise text-text" : "text-faint hover:text-text"}`}
+              className={`group flex h-[26px] shrink-0 cursor-pointer items-center gap-[7px] rounded pr-1 pl-2.5 text-[13px] ${active ? "bg-hover text-text" : "text-faint hover:text-text"}`}
             >
-              {env && <StatusDot status={env.status} className="size-1.5" />}
-              {env && <EnvIcon kind={env.kind} className="size-3" />}
+              {env && <StatusDot status={env.status} />}
               {t.envId.startsWith(HOST_PREFIX) ? (
                 <>
                   <Sparkles className="size-3 text-link" /> Claude Code
@@ -51,20 +52,34 @@ export default function TerminalPanel() {
               ) : (
                 (env?.name ?? "ambiente removido")
               )}
-              {t.cwd && <span className="max-w-40 truncate text-faint">:{t.cwd.replace(/^\/workspace\/notes/, "~notas")}</span>}
+              {t.cwd && <span className="max-w-40 truncate text-[12px] text-faint">{t.cwd.replace(/^\/workspace\/notes/, "~notas")}</span>}
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   closeTerminal(t.key);
                 }}
-                className="ml-1 rounded text-faint hover:text-red"
+                className={`flex size-5 items-center justify-center rounded text-muted hover:bg-hover hover:text-text ${active ? "" : "opacity-0 group-hover:opacity-100"}`}
+                title="Fechar o terminal"
+                aria-label="Fechar o terminal"
               >
-                <X className="size-3" />
+                <X className="size-3.5" />
               </button>
             </div>
           );
         })}
-        <button onClick={() => setTerminalOpen(!terminalOpen)} className="ml-auto rounded p-1 text-faint hover:bg-raise hover:text-text">
+        <button
+          className="ob-icon shrink-0"
+          title="Novo terminal (no ambiente da nota aberta)"
+          aria-label="Novo terminal"
+          onClick={() => {
+            const env = active?.env ?? defaultEnv;
+            if (env) openTerminal(env.id, active ? active.note.fullPath.replace(/\/[^/]*$/, "") : "/workspace/notes");
+          }}
+        >
+          <Plus className="size-4" />
+        </button>
+        <span className="min-w-0 flex-1" />
+        <button onClick={() => setTerminalOpen(!terminalOpen)} className="ob-icon shrink-0" title={terminalOpen ? "Esconder o terminal" : "Mostrar o terminal"} aria-label={terminalOpen ? "Esconder o terminal" : "Mostrar o terminal"}>
           {terminalOpen ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
         </button>
       </div>
@@ -95,10 +110,33 @@ function TerminalView({ envId, cwd, visible }: { envId: string; cwd: string; vis
 
   useEffect(() => {
     const t = new Terminal({
-      fontFamily: '"JetBrains Mono", "Fira Code", ui-monospace, monospace',
+      fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace',
       fontSize: 13,
+      lineHeight: 1.5,
       cursorBlink: true,
-      theme: { background: "#0c0c0e", foreground: "#e4e4e7", cursor: "#a78bfa", selectionBackground: "#8b5cf655" },
+      // cores do design (tokens do style.css)
+      theme: {
+        background: "#141414",
+        foreground: "#dadada",
+        cursor: "#a68af9",
+        selectionBackground: "#8a5cf559",
+        black: "#232323",
+        red: "#ff6b70",
+        green: "#44cf6e",
+        yellow: "#e0de71",
+        blue: "#a68af9",
+        magenta: "#fa99cd",
+        cyan: "#53dfdd",
+        white: "#dadada",
+        brightBlack: "#a3a3a3",
+        brightRed: "#ff6b70",
+        brightGreen: "#44cf6e",
+        brightYellow: "#e0de71",
+        brightBlue: "#a882ff",
+        brightMagenta: "#fa99cd",
+        brightCyan: "#53dfdd",
+        brightWhite: "#ffffff",
+      },
       allowProposedApi: true,
     });
     const f = new FitAddon();
@@ -183,5 +221,5 @@ function TerminalView({ envId, cwd, visible }: { envId: string; cwd: string; vis
     }
   });
 
-  return <div ref={host} className="absolute inset-0" style={{ visibility: visible ? "visible" : "hidden" }} />;
+  return <div ref={host} className="absolute inset-0 px-1.5 pt-1.5" style={{ visibility: visible ? "visible" : "hidden" }} />;
 }
