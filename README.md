@@ -312,6 +312,16 @@ podem ser retomadas pelo histórico. Notas editadas pelo Claude atualizam na hor
 O botão de terminal no topo do chat (ou o comando *Claude Code no terminal* na paleta) abre o Claude Code completo,
 interativo, num terminal do app, também no cofre.
 
+### Ditado (`internal/dictation`)
+
+Fala para texto no estilo do Wispr Flow. **Segure Ctrl+Shift+D**, fale e solte: o texto entra onde estava o cursor (bloco de texto da nota, título, chat do Claude, busca). Um toque rápido liga e outro desliga; Esc cancela. Também há um microfone na barra de formatação (botão direito abre as opções) e na caixa de mensagem do Claude.
+
+- **Gravação:** `pw-record` (PipeWire), ou `parecord`/`arecord`, em WAV 16 kHz mono, numa pasta dos dados do app; o arquivo é apagado depois de transcrito.
+- **Transcrição no computador:** [faster-whisper](https://github.com/SYSTRAN/faster-whisper) num processo Python que fica com o modelo carregado (ele carrega enquanto você fala). O app procura `~/.local/share/whisper-venv/bin/python` (ou `$NOTES_LAB_WHISPER_PYTHON`, ou um `python3` com o pacote). Modelo padrão `medium`; usa a GPU se as bibliotecas CUDA estiverem instaladas, senão o processador. O título da nota vai como dica para o Whisper acertar termos.
+- **Limpeza com o Claude Haiku:** só o texto (nunca o áudio) vai para `claude -p --model haiku`, sem ferramentas e numa pasta vazia, com o título da nota e o trecho antes do cursor como contexto. Ele tira "ééé", "hum", "tipo", repetições e autocorreções ("não, quer dizer…") e arruma a pontuação, sem resumir nem responder. Se o Claude falhar, o texto entra como foi ouvido, com um aviso.
+- **Opções** (paleta: "Opções do ditado"): modelo, limpeza ligada/desligada e idioma, em `dictation/config.json`.
+- Teste sem microfone: `NOTES_LAB_DICTATION_FAKE=fala.wav` faz um WAV fazer o papel do microfone; `NOTES_LAB_DICTATION_WAV=fala.wav go test ./internal/dictation -run Real -v` testa Whisper e Claude de ponta a ponta.
+
 ### Execução (`internal/runner`)
 
 - O diretório atual é a **pasta da nota** (como o Jupyter faz com o notebook), então os arquivos gerados ficam ao
