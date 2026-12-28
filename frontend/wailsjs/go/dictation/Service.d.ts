@@ -4,7 +4,7 @@ import {dictation} from '../models';
 
 export function Cancel():Promise<void>;
 
-export function SetOptions(arg1:string,arg2:boolean,arg3:string):Promise<void>;
+export function SetOptions(arg1:string,arg2:boolean,arg3:string,arg4:string):Promise<void>;
 
 export function Shutdown():Promise<void>;
 

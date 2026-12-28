@@ -35,37 +35,48 @@ var workerPy []byte
 var cleanPrompt string
 
 // Modelos do Whisper aceitos (os maiores erram menos e demoram mais).
-var Models = []string{"tiny", "base", "small", "medium", "large-v3"}
+var Models = []string{"tiny", "base", "small", "medium", "large-v3-turbo", "large-v3"}
 
 // maxRecording para a gravação esquecida ligada.
 const maxRecording = 15 * time.Minute
 
 type Config struct {
-	Model    string `json:"model"`    // modelo do Whisper
-	Clean    bool   `json:"clean"`    // limpar com o Claude Haiku
-	Language string `json:"language"` // "pt", "en"… ou "" para detectar
+	Model      string `json:"model"`      // modelo do Whisper
+	Clean      bool   `json:"clean"`      // limpar com o Claude
+	Language   string `json:"language"`   // "pt", "en"… ou "" para detectar
+	CleanModel string `json:"cleanModel"` // "haiku" (mais rápido) ou "sonnet" (mais fiel)
 }
 
-func defaultConfig() Config { return Config{Model: "medium", Clean: true, Language: "pt"} }
+// CleanModels são os modelos do Claude aceitos para a limpeza.
+var CleanModels = []string{"haiku", "sonnet"}
+
+func defaultConfig() Config {
+	return Config{Model: "small", Clean: true, Language: "pt", CleanModel: "haiku"}
+}
 
 // Status diz se o ditado pode ser usado e com o quê.
 type Status struct {
-	Ready     bool     `json:"ready"`
-	Problem   string   `json:"problem,omitempty"` // por que não dá para usar
-	Recorder  string   `json:"recorder,omitempty"`
-	Python    string   `json:"python,omitempty"`
-	Claude    bool     `json:"claude"` // dá para limpar com o Claude
-	Recording bool     `json:"recording"`
-	Device    string   `json:"device,omitempty"` // cpu ou cuda, depois de carregar o modelo
-	Config    Config   `json:"config"`
-	Models    []string `json:"models"`
+	Ready       bool     `json:"ready"`
+	Problem     string   `json:"problem,omitempty"` // por que não dá para usar
+	Recorder    string   `json:"recorder,omitempty"`
+	Python      string   `json:"python,omitempty"`
+	Claude      bool     `json:"claude"` // dá para limpar com o Claude
+	Recording   bool     `json:"recording"`
+	Device      string   `json:"device,omitempty"` // cpu ou cuda, depois de carregar o modelo
+	Config      Config   `json:"config"`
+	Models      []string `json:"models"`
+	CleanModels []string `json:"cleanModels"`
 }
 
-// Context ajuda a limpeza a acertar termos: nota aberta e o trecho perto do cursor.
+// Context ajuda a limpeza a acertar termos: nota aberta, o trecho perto do
+// cursor e onde o texto vai entrar.
 type Context struct {
 	Note   string `json:"note"`
 	Folder string `json:"folder"`
 	Text   string `json:"text"`
+	// Target: "nota" (bloco de texto, aceita Markdown), "linha" (campo de uma
+	// linha, como o título) ou "chat" (mensagem para o Claude).
+	Target string `json:"target"`
 }
 
 type Result struct {
@@ -104,6 +115,9 @@ func NewService(b *bus.Bus, root string, claudeBin func() (string, error)) *Serv
 	if !validModel(s.cfg.Model) {
 		s.cfg.Model = defaultConfig().Model
 	}
+	if s.cfg.CleanModel != "sonnet" {
+		s.cfg.CleanModel = "haiku"
+	}
 	return s
 }
 
@@ -122,7 +136,7 @@ func validModel(m string) bool {
 
 func (s *Service) Status() Status {
 	s.mu.Lock()
-	st := Status{Config: s.cfg, Recording: s.rec != nil, Models: Models}
+	st := Status{Config: s.cfg, Recording: s.rec != nil, Models: Models, CleanModels: CleanModels}
 	s.mu.Unlock()
 	st.Device = s.device
 	rec, _ := recorderCmd("x.wav")
@@ -145,13 +159,16 @@ func (s *Service) Status() Status {
 	return st
 }
 
-// SetOptions muda o modelo, a limpeza com o Claude e o idioma.
-func (s *Service) SetOptions(model string, clean bool, language string) error {
+// SetOptions muda o modelo do Whisper, a limpeza (e com qual Claude) e o idioma.
+func (s *Service) SetOptions(model string, clean bool, language string, cleanModel string) error {
 	if !validModel(model) {
 		return fmt.Errorf("modelo desconhecido: %s", model)
 	}
+	if cleanModel != "haiku" && cleanModel != "sonnet" {
+		return fmt.Errorf("modelo de limpeza desconhecido: %s", cleanModel)
+	}
 	s.mu.Lock()
-	s.cfg = Config{Model: model, Clean: clean, Language: strings.TrimSpace(language)}
+	s.cfg = Config{Model: model, Clean: clean, Language: strings.TrimSpace(language), CleanModel: cleanModel}
 	cfg := s.cfg
 	s.mu.Unlock()
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
@@ -273,7 +290,7 @@ func (s *Service) Stop(ctx Context) (Result, error) {
 	res := Result{Seconds: dur.Seconds()}
 
 	s.emit("transcribing")
-	out, err := s.request(map[string]any{"op": "transcribe", "wav": file, "model": cfg.Model, "language": cfg.Language, "prompt": ctx.Note}, 5*time.Minute)
+	out, err := s.request(map[string]any{"op": "transcribe", "wav": file, "model": cfg.Model, "language": cfg.Language, "prompt": whisperPrompt(ctx)}, 5*time.Minute)
 	if err != nil {
 		return res, err
 	}
@@ -291,7 +308,7 @@ func (s *Service) Stop(ctx Context) (Result, error) {
 		return res, nil
 	}
 	s.emit("cleaning")
-	cleaned, err := s.clean(ctx, res.Raw)
+	cleaned, err := s.clean(ctx, res.Raw, cfg.CleanModel)
 	if err != nil {
 		res.Warning = "O texto foi inserido como foi ouvido: " + err.Error()
 		return res, nil
@@ -301,6 +318,25 @@ func (s *Service) Stop(ctx Context) (Result, error) {
 }
 
 // ---------------------------------------------------------------- Whisper
+
+// whisperPrompt dá ao Whisper o vocabulário do momento (título da nota e o fim
+// do texto antes do cursor), o que ajuda com siglas, nomes e termos técnicos.
+func whisperPrompt(c Context) string {
+	t := strings.TrimSpace(c.Text)
+	if r := []rune(t); len(r) > 300 {
+		t = string(r[len(r)-300:])
+	}
+	return strings.TrimSpace(strings.TrimSpace(c.Note+".") + " " + t)
+}
+
+// cudaLibs acha as bibliotecas CUDA instaladas pelo pip no mesmo ambiente do
+// Python (nvidia-cublas-cu12, nvidia-cudnn-cu12): o ctranslate2 só as encontra
+// pelo LD_LIBRARY_PATH.
+func cudaLibs(python string) []string {
+	venv := filepath.Dir(filepath.Dir(python))
+	dirs, _ := filepath.Glob(filepath.Join(venv, "lib", "python3*", "site-packages", "nvidia", "*", "lib"))
+	return dirs
+}
 
 // pythonPath acha um Python com o faster-whisper.
 func pythonPath() (string, error) {
@@ -389,6 +425,13 @@ func (s *Service) startWorker() error {
 	}
 	cmd := exec.Command(py, "-u", script)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if libs := cudaLibs(py); len(libs) > 0 {
+		ld := strings.Join(libs, ":")
+		if old := os.Getenv("LD_LIBRARY_PATH"); old != "" {
+			ld += ":" + old
+		}
+		cmd.Env = append(os.Environ(), "LD_LIBRARY_PATH="+ld)
+	}
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -430,7 +473,7 @@ func (s *Service) Shutdown() {
 // ---------------------------------------------------------------- Claude
 
 // clean pede ao Claude Haiku o texto que a pessoa quis dizer.
-func (s *Service) clean(c Context, raw string) (string, error) {
+func (s *Service) clean(c Context, raw string, model string) (string, error) {
 	bin, err := s.claudeBin()
 	if err != nil {
 		return "", errors.New("Claude Code não encontrado")
@@ -439,7 +482,11 @@ func (s *Service) clean(c Context, raw string) (string, error) {
 	if err := os.MkdirAll(empty, 0o700); err != nil {
 		return "", err
 	}
-	var ctxText []string
+	target := c.Target
+	if target == "" {
+		target = "nota"
+	}
+	ctxText := []string{"Destino: " + target + "."}
 	if c.Note != "" {
 		ctxText = append(ctxText, "Nota: "+c.Note+".")
 	}
@@ -456,7 +503,8 @@ func (s *Service) clean(c Context, raw string) (string, error) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "-p", "--model", "haiku", "--output-format", "text",
+	// esforço médio: o Haiku pensa um pouco antes (notação, siglas, formatação) e continua rápido
+	cmd := exec.CommandContext(ctx, bin, "-p", "--model", model, "--effort", "medium", "--output-format", "text",
 		"--system-prompt", cleanPrompt, "--tools", "", "--strict-mcp-config", "--no-session-persistence")
 	cmd.Dir = empty
 	cmd.Stdin = strings.NewReader(input)
@@ -475,8 +523,14 @@ func (s *Service) clean(c Context, raw string) (string, error) {
 		return "", errors.New("o Claude não devolveu texto")
 	}
 	// se vier muito maior que a fala, o Claude respondeu em vez de limpar
-	if len(text) > 2*len(raw)+200 {
+	// (a formatação em Markdown aumenta um pouco o texto)
+	if len(text) > 2*len(raw)+300 {
 		return "", errors.New("a resposta do Claude não parecia a sua fala")
+	}
+	// e se vier muito menor, ele cortou parte do que foi dito (tirar muletas
+	// encurta, mas não pela metade)
+	if len(raw) > 150 && float64(len(text)) < 0.55*float64(len(raw)) {
+		return "", errors.New("o Claude cortou parte do que você disse")
 	}
 	return text, nil
 }

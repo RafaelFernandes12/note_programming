@@ -51,6 +51,7 @@ export namespace dictation {
 	    model: string;
 	    clean: boolean;
 	    language: string;
+	    cleanModel: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Config(source);
@@ -61,12 +62,14 @@ export namespace dictation {
 	        this.model = source["model"];
 	        this.clean = source["clean"];
 	        this.language = source["language"];
+	        this.cleanModel = source["cleanModel"];
 	    }
 	}
 	export class Context {
 	    note: string;
 	    folder: string;
 	    text: string;
+	    target: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Context(source);
@@ -77,6 +80,7 @@ export namespace dictation {
 	        this.note = source["note"];
 	        this.folder = source["folder"];
 	        this.text = source["text"];
+	        this.target = source["target"];
 	    }
 	}
 	export class Result {
@@ -109,6 +113,7 @@ export namespace dictation {
 	    device?: string;
 	    config: Config;
 	    models: string[];
+	    cleanModels: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Status(source);
@@ -125,6 +130,7 @@ export namespace dictation {
 	        this.device = source["device"];
 	        this.config = this.convertValues(source["config"], Config);
 	        this.models = source["models"];
+	        this.cleanModels = source["cleanModels"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
