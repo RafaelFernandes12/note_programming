@@ -20,8 +20,9 @@ export interface DictStatus {
   claude: boolean;
   recording: boolean;
   device?: string;
-  config: { model: string; clean: boolean; language: string };
+  config: { model: string; clean: boolean; language: string; cleanModel: string };
   models: string[];
+  cleanModels: string[];
 }
 
 export interface DictResult {
@@ -35,9 +36,9 @@ export interface DictResult {
 export const dictationApi = {
   status: () => Dict.Status() as Promise<DictStatus>,
   start: () => Dict.Start(),
-  stop: (ctx: { note: string; folder: string; text: string }) => Dict.Stop(ctx) as Promise<DictResult>,
+  stop: (ctx: { note: string; folder: string; text: string; target: string }) => Dict.Stop(ctx) as Promise<DictResult>,
   cancel: () => Dict.Cancel(),
-  setOptions: (model: string, clean: boolean, language: string) => Dict.SetOptions(model, clean, language),
+  setOptions: (model: string, clean: boolean, language: string, cleanModel: string) => Dict.SetOptions(model, clean, language, cleanModel),
 };
 
 /** Onde o texto ditado vai entrar. */
@@ -78,13 +79,32 @@ function withSpace(before: string, text: string) {
   return before && !/\s$/.test(before) ? " " + text : text;
 }
 
+/** O texto tem blocos de Markdown (títulos, listas, tabelas, código, citações, parágrafos)? */
+const isBlock = (text: string) => /\n/.test(text) || /^(#{1,6} |[-*+] |\d+[.)] |> |\||```)/.test(text);
+
+/** Onde o texto vai entrar, para o Claude saber se pode formatar. */
+function targetKind(t: Target): "nota" | "linha" | "chat" {
+  if (!t) return "nota";
+  if (t.kind === "input") return t.el instanceof HTMLInputElement ? "linha" : "chat";
+  return t.view.dom.closest(".md-live") ? "nota" : "chat"; // bloco de código: texto simples
+}
+
 function insert(t: Target, text: string): boolean {
   if (!t) return false;
   if (t.kind === "cm") {
     if (!t.view.dom.isConnected) return false;
     const sel = t.view.state.selection.main;
-    const before = t.view.state.doc.sliceString(Math.max(0, sel.from - 1), sel.from);
-    const ins = withSpace(before, text);
+    const doc = t.view.state.doc;
+    const line = doc.lineAt(sel.from);
+    let ins: string;
+    if (isBlock(text)) {
+      // blocos começam em linha própria, separados do texto em volta por uma linha em branco
+      const pre = doc.sliceString(line.from, sel.from).trim() ? "\n\n" : sel.from > 0 && doc.lineAt(Math.max(0, line.from - 1)).text.trim() && line.number > 1 ? "\n" : "";
+      const post = doc.sliceString(sel.to, doc.lineAt(sel.to).to).trim() ? "\n\n" : "";
+      ins = pre + text + post;
+    } else {
+      ins = withSpace(doc.sliceString(Math.max(0, sel.from - 1), sel.from), text);
+    }
     t.view.dispatch({ changes: { from: sel.from, to: sel.to, insert: ins }, selection: { anchor: sel.from + ins.length }, scrollIntoView: true, userEvent: "input.dictation" });
     t.view.focus();
     return true;
@@ -93,7 +113,9 @@ function insert(t: Target, text: string): boolean {
   if (!el.isConnected) return false;
   const start = el.selectionStart ?? el.value.length;
   const end = el.selectionEnd ?? start;
-  const ins = withSpace(el.value.slice(0, start), text);
+  // campo de uma linha (título, busca): tudo numa linha só
+  const flat = el instanceof HTMLInputElement ? text.replace(/\s*\n+\s*/g, " ").trim() : text;
+  const ins = withSpace(el.value.slice(0, start), flat);
   el.focus();
   el.setRangeText(ins, start, end, "end");
   el.dispatchEvent(new Event("input", { bubbles: true })); // o React lê o valor novo
@@ -147,6 +169,7 @@ export function DictationProvider({ children }: { children: ReactNode }) {
         note: a?.note.title ?? "",
         folder: a?.note.path.includes("/") ? a.note.path.slice(0, a.note.path.lastIndexOf("/")) : "",
         text: contextOf(t),
+        target: targetKind(t),
       });
       let inserted = false;
       if (res.text) {

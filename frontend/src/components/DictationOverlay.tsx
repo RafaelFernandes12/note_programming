@@ -86,9 +86,10 @@ export default function DictationOverlay() {
 const MODEL_HINT: Record<string, string> = {
   tiny: "o mais rápido, erra bastante",
   base: "rápido, erra mais em português",
-  small: "rápido e razoável",
-  medium: "bom em português (padrão)",
-  "large-v3": "o melhor, lento sem GPU",
+  small: "rápido, ainda mais com GPU (padrão)",
+  medium: "erra um pouco menos, mas é bem mais lento (cerca de 7× numa GTX 1650)",
+  "large-v3-turbo": "quase tão bom quanto o large e bem mais rápido; baixa ~1,6 GB na primeira vez",
+  "large-v3": "o melhor, mais lento; baixa ~3 GB na primeira vez",
 };
 
 /** Opções do ditado: modelo do Whisper, limpeza com o Claude e idioma. */
@@ -98,10 +99,11 @@ export function DictationSettings({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     dictationApi.status().then(setSt, (e) => setError(errorMessage(e)));
   }, []);
-  const save = (model: string, clean: boolean, language: string) => {
+  const save = (patch: Partial<DictStatus["config"]>) => {
     if (!st) return;
-    setSt({ ...st, config: { model, clean, language } });
-    dictationApi.setOptions(model, clean, language).catch((e) => setError(errorMessage(e)));
+    const c = { ...st.config, ...patch };
+    setSt({ ...st, config: c });
+    dictationApi.setOptions(c.model, c.clean, c.language, c.cleanModel).catch((e) => setError(errorMessage(e)));
   };
   const key = keysFor("dictate")[0];
   return (
@@ -115,7 +117,7 @@ export function DictationSettings({ onClose }: { onClose: () => void }) {
           ) : (
             "Use o botão de microfone na barra de formatação."
           )}{" "}
-          O áudio é transcrito neste computador pelo Whisper. Só o texto vai para o Claude Haiku, que tira os “ééé” e “hum” e arruma a frase.
+          O áudio é transcrito neste computador pelo Whisper. Só o texto vai para o Claude, que tira os “ééé” e “hum”, escreve notação (WA = vermelho) e formata em Markdown quando o texto entra numa nota.
         </p>
         {st && !st.ready && (
           <div className="pb-3">
@@ -127,7 +129,7 @@ export function DictationSettings({ onClose }: { onClose: () => void }) {
         {st && (
           <>
             <FormRow label="Modelo do Whisper" hint={MODEL_HINT[st.config.model]}>
-              <select className="h-[30px] w-full rounded-[5px] border border-line-strong bg-raise px-2 text-[13px] text-text" value={st.config.model} onChange={(e) => save(e.target.value, st.config.clean, st.config.language)} aria-label="Modelo do Whisper">
+              <select className="h-[30px] w-full rounded-[5px] border border-line-strong bg-raise px-2 text-[13px] text-text" value={st.config.model} onChange={(e) => save({ model: e.target.value })} aria-label="Modelo do Whisper">
                 {st.models.map((m) => (
                   <option key={m} value={m}>
                     {m}
@@ -135,11 +137,19 @@ export function DictationSettings({ onClose }: { onClose: () => void }) {
                 ))}
               </select>
             </FormRow>
-            <FormRow label="Limpar com o Claude Haiku" hint={st.claude ? "Tira hesitações, repetições e autocorreções sem mudar o que você disse." : "Claude Code não encontrado: o texto entra como foi ouvido."}>
-              <Toggle checked={st.config.clean} disabled={!st.claude} onChange={(v) => save(st.config.model, v, st.config.language)} label="Limpar com o Claude Haiku" />
+            <FormRow label="Limpar com o Claude" hint={st.claude ? "Tira hesitações e autocorreções, escreve notação (WA = vermelho) e formata em Markdown." : "Claude Code não encontrado: o texto entra como foi ouvido."}>
+              <Toggle checked={st.config.clean} disabled={!st.claude} onChange={(v) => save({ clean: v })} label="Limpar com o Claude" />
             </FormRow>
+            {st.config.clean && st.claude && (
+              <FormRow label="Modelo da limpeza" hint={st.config.cleanModel === "sonnet" ? "Mais fiel ao que você disse; 2 a 5 s." : "Mais rápido; às vezes erra siglas e notação."}>
+                <select className="h-[30px] w-full rounded-[5px] border border-line-strong bg-raise px-2 text-[13px] text-text" value={st.config.cleanModel} onChange={(e) => save({ cleanModel: e.target.value })} aria-label="Modelo da limpeza">
+                  <option value="haiku">Claude Haiku (esforço médio)</option>
+                  <option value="sonnet">Claude Sonnet (esforço médio)</option>
+                </select>
+              </FormRow>
+            )}
             <FormRow label="Idioma" hint="Fixar o idioma acerta mais que detectar sozinho.">
-              <select className="h-[30px] w-full rounded-[5px] border border-line-strong bg-raise px-2 text-[13px] text-text" value={st.config.language} onChange={(e) => save(st.config.model, st.config.clean, e.target.value)} aria-label="Idioma">
+              <select className="h-[30px] w-full rounded-[5px] border border-line-strong bg-raise px-2 text-[13px] text-text" value={st.config.language} onChange={(e) => save({ language: e.target.value })} aria-label="Idioma">
                 <option value="pt">Português</option>
                 <option value="en">Inglês</option>
                 <option value="es">Espanhol</option>
