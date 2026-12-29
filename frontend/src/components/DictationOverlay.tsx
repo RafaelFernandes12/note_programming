@@ -141,10 +141,10 @@ export function DictationSettings({ onClose }: { onClose: () => void }) {
               <Toggle checked={st.config.clean} disabled={!st.claude} onChange={(v) => save({ clean: v })} label="Limpar com o Claude" />
             </FormRow>
             {st.config.clean && st.claude && (
-              <FormRow label="Modelo da limpeza" hint={st.config.cleanModel === "sonnet" ? "Mais fiel ao que você disse; 2 a 5 s." : "Mais rápido; às vezes erra siglas e notação."}>
+              <FormRow label="Modelo da limpeza" hint={st.config.cleanModel === "sonnet" ? "Mais fiel ao que você disse; 2 a 5 s (padrão)." : "Mais rápido; às vezes erra siglas e notação."}>
                 <select className="h-[30px] w-full rounded-[5px] border border-line-strong bg-raise px-2 text-[13px] text-text" value={st.config.cleanModel} onChange={(e) => save({ cleanModel: e.target.value })} aria-label="Modelo da limpeza">
-                  <option value="haiku">Claude Haiku (esforço médio)</option>
                   <option value="sonnet">Claude Sonnet (esforço médio)</option>
+                  <option value="haiku">Claude Haiku (esforço médio)</option>
                 </select>
               </FormRow>
             )}

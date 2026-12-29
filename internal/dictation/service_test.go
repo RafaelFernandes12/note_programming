@@ -40,7 +40,7 @@ func TestTailBufferAndLastLine(t *testing.T) {
 func TestOptions(t *testing.T) {
 	root := t.TempDir()
 	s := NewService(bus.New(), root, func() (string, error) { return "", os.ErrNotExist })
-	if s.cfg.Model != "small" || !s.cfg.Clean || s.cfg.CleanModel != "haiku" {
+	if s.cfg.Model != "small" || !s.cfg.Clean || s.cfg.CleanModel != "sonnet" {
 		t.Fatalf("padrão: %+v", s.cfg)
 	}
 	if err := s.SetOptions("enorme", true, "pt", "haiku"); err == nil {

@@ -44,14 +44,14 @@ type Config struct {
 	Model      string `json:"model"`      // modelo do Whisper
 	Clean      bool   `json:"clean"`      // limpar com o Claude
 	Language   string `json:"language"`   // "pt", "en"… ou "" para detectar
-	CleanModel string `json:"cleanModel"` // "haiku" (mais rápido) ou "sonnet" (mais fiel)
+	CleanModel string `json:"cleanModel"` // "sonnet" (padrão, mais fiel) ou "haiku" (mais rápido)
 }
 
 // CleanModels são os modelos do Claude aceitos para a limpeza.
 var CleanModels = []string{"haiku", "sonnet"}
 
 func defaultConfig() Config {
-	return Config{Model: "small", Clean: true, Language: "pt", CleanModel: "haiku"}
+	return Config{Model: "small", Clean: true, Language: "pt", CleanModel: "sonnet"}
 }
 
 // Status diz se o ditado pode ser usado e com o quê.
@@ -115,8 +115,8 @@ func NewService(b *bus.Bus, root string, claudeBin func() (string, error)) *Serv
 	if !validModel(s.cfg.Model) {
 		s.cfg.Model = defaultConfig().Model
 	}
-	if s.cfg.CleanModel != "sonnet" {
-		s.cfg.CleanModel = "haiku"
+	if s.cfg.CleanModel != "haiku" {
+		s.cfg.CleanModel = "sonnet"
 	}
 	return s
 }
