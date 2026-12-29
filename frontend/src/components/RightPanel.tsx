@@ -1,4 +1,4 @@
-import { CornerDownRight, CornerUpLeft, FileDiff, FileText, FileUp, FolderTree, Image, Link2, Monitor, Music, PanelRight, Plus, Search, SquarePlay, Video, X, Sparkles, MessageSquare, ChevronDown } from "lucide-react";
+import { CornerDownRight, CornerUpLeft, FileDiff, FileText, FileUp, FolderTree, Image, Link2, Monitor, Music, PanelRight, Plus, Search, SquarePlay, Video, X, Sparkles, MessageSquare, ChevronDown, GitFork } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { envApi, errorMessage, filesApi, labApi, notesApi } from "../lib/api";
@@ -8,6 +8,7 @@ import type { Change, Environment, Note, NoteSummary } from "../lib/types";
 import { outgoingLinks } from "../lib/wikilinks";
 import ChangesView from "./ChangesView";
 import ClaudePanel, { ChatList } from "./ClaudePanel";
+import LocalGraph from "./LocalGraph";
 import { promptDialog } from "./dialog";
 import EnvFileTree from "./EnvFileTree";
 import FileViewer from "./FileViewer";
@@ -21,8 +22,8 @@ import YouTubeViewer from "./viewers/YouTubeViewer";
 const PdfViewer = lazy(() => import("./viewers/PdfViewer"));
 const VncViewer = lazy(() => import("./viewers/VncViewer"));
 
-type Tool = "files" | "changes" | "links" | "claude";
-const TOOLS: Tool[] = ["files", "changes", "links", "claude"];
+type Tool = "files" | "changes" | "links" | "graph" | "claude";
+const TOOLS: Tool[] = ["files", "changes", "links", "graph", "claude"];
 
 interface Props {
   note: Note;
@@ -169,6 +170,7 @@ export default function RightPanel({ note, env, changes, onClearChanges, onOpenT
         {toolTab("files", <FolderTree className="size-4" />, "Arquivos do ambiente")}
         {toolTab("changes", <FileDiff className="size-4" />, "Alterações", changes.length)}
         {toolTab("links", <Link2 className="size-4" />, "Links", backlinks.length + outgoing.length)}
+        {toolTab("graph", <GitFork className="size-4" />, "Grafo local")}
         {toolTab("claude", <MessageSquare className="size-4" />, "Claude")}
         {sideItems.length > 0 && <div className="mx-1 h-4 w-px shrink-0 bg-line-strong" />}
         {sideItems.map((it) => {
@@ -207,6 +209,7 @@ export default function RightPanel({ note, env, changes, onClearChanges, onOpenT
 
       {active === "files" &&
         (env ? <EnvFileTree note={note} env={env} changes={changes} onOpenFile={openFile} /> : <p className="p-4 text-[12px] text-muted">Ambiente não encontrado.</p>)}
+      {active === "graph" && <LocalGraph noteId={note.id} />}
       {active === "claude" && <ClaudePanel note={{ path: note.path, title: note.title, envId: note.envId }} />}
       {active === "changes" && <ChangesView changes={changes} blocks={note.blocks} onOpenFile={openFile} onClear={onClearChanges} />}
       {active === "links" && (

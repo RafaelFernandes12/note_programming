@@ -241,7 +241,7 @@ export function Segmented<T extends string>({
           disabled={o.disabled}
           title={o.title}
           onClick={() => onChange(o.value)}
-          className={`flex h-7 items-center gap-[7px] rounded-[5px] px-3 text-[13px] disabled:opacity-40 ${value === o.value ? "bg-edge font-medium text-text" : "text-muted hover:text-text"}`}
+          className={`flex h-7 items-center gap-[7px] rounded-[5px] px-3 text-[13px] whitespace-nowrap disabled:opacity-40 ${value === o.value ? "bg-edge font-medium text-text" : "text-muted hover:text-text"}`}
         >
           {o.icon}
           {o.label}
