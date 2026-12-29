@@ -312,6 +312,28 @@ podem ser retomadas pelo histórico. Notas editadas pelo Claude atualizam na hor
 O botão de terminal no topo do chat (ou o comando *Claude Code no terminal* na paleta) abre o Claude Code completo,
 interativo, num terminal do app, também no cofre.
 
+### Cards do Anki (`internal/cards`)
+
+Os cards ficam **dentro da nota**, numa cerca ```` ```anki ```` legível (e sincronizada com o GitHub junto com a nota):
+
+````
+```anki {id=k3j4}
+P: Quantos passos tem o handshake do TCP?
+R: Três: `SYN`, `SYN-ACK` e `ACK`.
+^c-a1b2c3
+```
+````
+
+- **Claude gera:** "⋯" da nota → "Gerar cards do Anki com o Claude" (ou "Gerar mais" no bloco). O Claude (Sonnet, esforço médio, sem ferramentas) lê o texto e o código da nota e cria cards **sucintos e atômicos** (uma ideia por card, pergunta com contexto, resposta curta, Markdown permitido), sem repetir os que já existem. Botão direito num trecho → "Gerar cards sobre este trecho".
+- **Você escolhe:** selecione um trecho e use o botão direito → "Usar como pergunta de um card" (**Ctrl+Alt+P**) e depois selecione a resposta → "Usar como resposta do card" (**Ctrl+Alt+R**). A resposta completa o último card sem resposta.
+- **Editar:** pergunta e resposta são editáveis no bloco; cards incompletos ficam marcados e não são exportados.
+- **Página "Cards do Anki"** (ícone na barra da esquerda): junta as notas por tag, pasta ou todas, gera cards para as que ainda não têm, permite editar ali mesmo e exporta um baralho.
+- **Exportar:** `.apkg` (abre direto no Anki; baralho com `::` para hierarquia, tags da nota com `/` virando `::`, campo "Fonte" com o título da nota) ou texto para Arquivo > Importar. O `^c-…` de cada card vira o guid da nota no Anki: reexportar depois de editar atualiza os cards em vez de duplicar.
+
+### Grafo local
+
+Aba no painel direito (**Ctrl+Alt+4**): a nota atual no centro e as notas ligadas a ela (vizinhas ou até 2 passos), com as notas ainda não criadas tracejadas. Clique abre, Ctrl+clique abre em nova aba, clicar numa nota não criada cria.
+
 ### Ditado (`internal/dictation`)
 
 Fala para texto no estilo do Wispr Flow. **Segure Ctrl+Shift+D**, fale e solte: o texto entra onde estava o cursor (bloco de texto da nota, título, chat do Claude, busca). Um toque rápido liga e outro desliga; Esc cancela. Também há um microfone na barra de formatação (botão direito abre as opções) e na caixa de mensagem do Claude.
